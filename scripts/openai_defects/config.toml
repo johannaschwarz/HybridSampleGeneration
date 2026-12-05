@@ -40,3 +40,19 @@ variant_index = 0
 [output]
 # One folder per run: the used crop, both masks, the sent prompt, the API inputs and the defects.
 dir = "~/annosynth/results/openai_defects/hazelnut"
+
+# scripts/openai_five_defects.py: the OpenAI model inside the HSG pipeline (target masks,
+# matching, fusion), one small study per defect like the VAE run (~/annosynth/scripts/vae_five.py).
+[pipeline]
+study_dir = "~/annosynth/results/mvtec_ad/hazelnut/five_defects_openai"
+# Requests and answers per defect and variant; kept across reruns so the API is called once.
+cache_dir = "~/annosynth/results/openai_defects/hazelnut_pipeline"
+variants_per_defect = 5
+# [defect type, test image, healthy train image] (the pairs of the VAE and TF-IDG runs)
+defects = [
+  ["crack", "014", "166"],
+  ["crack", "004", "250"],
+  ["crack", "005", "352"],
+  ["hole", "015", "120"],
+  ["print", "011", "200"],
+]
