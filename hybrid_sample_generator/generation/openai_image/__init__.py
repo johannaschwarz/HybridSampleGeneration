@@ -102,6 +102,8 @@ class OpenAIImageGenerator:
         self._repository = None
         self._artifact_store = None
         self._variant_counter: dict[str, int] = {}
+        # One entry per generated variant: real_anomaly_id, variant_index, folder, status.
+        self.records: list[dict] = []
 
     # GenerativeBackend -------------------------------------------------------------------
     def to(self, device):
@@ -136,12 +138,30 @@ class OpenAIImageGenerator:
         frame = self._frame(real, original, np.asarray(sample["img"]).shape[1:])
         request = self._write_inputs(folder, frame, target, original, real)
 
+        entry = {"real_anomaly_id": real.id, "variant_index": variant, "source": original.source_name,
+                 "folder": str(folder)}
+        self.records.append(entry)
+        tag = f"[OpenAI] {original.source_name} variant {variant}"
         answer = self._cached_answer(folder)
-        if answer is None:
-            if not self.call_api:
-                (folder / "DRY_RUN").write_text("Nothing was sent; the real defect is the placeholder.\n")
-                return np.asarray(sample["img"], np.float32), target
+        if answer is not None:
+            entry["status"] = "cached"
+            print(f"{tag}: reusing the saved answer in {folder / 'generated'} (no call)", flush=True)
+        elif not self.call_api:
+            entry["status"] = "dry_run"
+            (folder / "DRY_RUN").write_text("Nothing was sent; the real defect is the placeholder.\n")
+            print(f"{tag}: dry run, inputs in {folder} (no call; the real defect is the placeholder)", flush=True)
+            return np.asarray(sample["img"], np.float32), target
+        else:
+            entry["status"] = "called"
+            p = self.parameters
+            print(f"{tag}: calling images.edit model={p['model']} size={p['size']} quality={p['quality']} "
+                  f"images={', '.join(request['input_images'])}"
+                  f"{' mask=' + request['edit_mask'] if request['edit_mask'] else ''} "
+                  f"prompt={folder / request['prompt_file']}", flush=True)
             answer = self._call(folder, request)
+            response = json.loads((folder / "generated" / "response.json").read_text())
+            print(f"{tag}: answer after {response.get('seconds')} s, usage {response.get('usage')}, "
+                  f"saved to {folder / 'generated'}", flush=True)
         image = self._to_pipeline(answer, frame, real.metadata, target, folder)
         return image, target
 

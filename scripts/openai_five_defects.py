@@ -6,6 +6,11 @@ target masks, matching, classical fusion; harmonization and postprocessing off) 
 ``variants_per_defect`` variants. Only the generator differs: ``OpenAIImageGenerator``
 replaces the trained cVAE (no training, no checkpoint).
 
+Every call is printed while the pipeline runs (model, size, quality, input images, prompt,
+duration, token usage). After fusion ``<study>/openai/`` holds, per variant, a copy of the
+request folder (inputs as sent, prompt, request.json, raw answer, response.json), plus
+``calls.json`` (all calls in one file) and ``overview_*.png`` (inputs, answer, final hybrid).
+
 Without ``--call-api`` nothing is sent: the API inputs are written and the real defect stands in
 for every variant, so the run checks matching and fusion end to end. Those placeholder studies
 go to ``<study_dir>_dryrun``. Answers are cached in ``[pipeline] cache_dir`` and reused.
@@ -21,13 +26,111 @@ import shutil
 import tomllib
 from pathlib import Path
 
+import numpy as np
+from PIL import Image, ImageDraw
+
 from examples.mvtec_ad import hazelnut as hz
 from examples.mvtec_ad2.data.dataset import MVTecAD2Dataloader, MVTecAD2Sample
 from hybrid_sample_generator import HybridDataGenerator
 from hybrid_sample_generator.generation.openai_image import OpenAIImageGenerator
+from hybrid_sample_generator.persistence.identifiers import stable_id
 
 DEFAULT_CONFIG = Path(__file__).resolve().parent / "openai_defects" / "config.toml"
 DATASET_NAMES = {"mvtec_ad": "MVTec AD", "mvtec_ad2": "MVTec AD 2"}
+
+
+PANEL = 256
+
+
+def _panel(image, title: str) -> Image.Image:
+    """A titled square panel; image is an HxW(x3) uint8 array, a path, or None."""
+    if isinstance(image, (str, Path)):
+        image = np.asarray(Image.open(image).convert("RGB")) if Path(image).is_file() else None
+    canvas = Image.new("RGB", (PANEL, PANEL + 22), "white")
+    if image is None:
+        ImageDraw.Draw(canvas).text((10, PANEL // 2), "(none: dry run)", fill="black")
+    else:
+        picture = Image.fromarray(np.asarray(image)).convert("RGB")
+        factor = PANEL / max(picture.size)
+        picture = picture.resize((max(1, round(picture.width * factor)), max(1, round(picture.height * factor))),
+                                 Image.NEAREST if factor > 1 else Image.LANCZOS)
+        canvas.paste(picture, ((PANEL - picture.width) // 2, 22 + (PANEL - picture.height) // 2))
+    ImageDraw.Draw(canvas).text((4, 4), title, fill="black")
+    return canvas
+
+
+def _hybrid_views(generator, synthetic_id: str):
+    """Full hybrid and a zoom on the placed defect (outline of its mask), as uint8 HxWx3."""
+    repository, store = generator.repository, generator.artifact_store
+    for placement in repository.list_placements():
+        if placement.synthetic_anomaly_id != synthetic_id:
+            continue
+        hybrid = next(h for h in repository.list_hybrid_samples() if h.id == placement.hybrid_sample_id)
+        if not hybrid.image_path:
+            return None, None
+        image = np.clip(np.rint(store.load_array(hybrid.image_path)), 0, 255).astype(np.uint8)
+        image = np.repeat(image, 3, 0) if image.shape[0] == 1 else image[:3]
+        image = np.moveaxis(image, 0, -1)
+        mask = np.any(store.load_array(hybrid.segmentation_path) > 0, axis=0)
+        if not mask.any():
+            return image, None
+        ys, xs = np.where(mask)
+        size = int(max(np.ptp(ys), np.ptp(xs)) * 1.6) + 32
+        cy, cx = (ys.min() + ys.max()) // 2, (xs.min() + xs.max()) // 2
+        top = int(np.clip(cy - size // 2, 0, max(0, image.shape[0] - size)))
+        left = int(np.clip(cx - size // 2, 0, max(0, image.shape[1] - size)))
+        zoom = image[top:top + size, left:left + size].copy()
+        sub = mask[top:top + size, left:left + size]
+        edge = sub & ~(np.roll(sub, 1, 0) & np.roll(sub, -1, 0) & np.roll(sub, 1, 1) & np.roll(sub, -1, 1))
+        outlined = zoom.copy()
+        outlined[edge] = (0, 220, 255)
+        return image, np.concatenate([zoom, outlined], axis=1)
+    return None, None
+
+
+def write_report(folder: Path, generator, backend) -> None:
+    """Copy each call's folder into the study and write calls.json and overview images."""
+    report = folder / "openai"
+    report.mkdir(exist_ok=True)
+    calls = []
+    for number, entry in enumerate(backend.records):
+        source = Path(entry["folder"])
+        name = f"{Path(entry['source']).stem}_v{entry['variant_index']:02d}"
+        shutil.copytree(source, report / name, dirs_exist_ok=True)
+        request = json.loads((source / "request.json").read_text())
+        response_file = source / "generated" / "response.json"
+        response = json.loads(response_file.read_text()) if response_file.is_file() else None
+        calls.append({**entry, "copy": str(report / name), "parameters": request["parameters"],
+                      "input_images": request["input_images"], "edit_mask": request["edit_mask"],
+                      "prompt": (source / "prompt.txt").read_text(), "frame": request["frame"],
+                      "response": response})
+        synthetic_id = stable_id("synthetic", entry["real_anomaly_id"], entry["variant_index"])
+        hybrid, zoom = _hybrid_views(generator, synthetic_id)
+        raw = sorted((source / "generated").glob("sample_00_raw.*"))
+        panels = [
+            _panel(source / "defect_fullres.png", "real defect (full res)"),
+            _panel(source / "mask_original_fullres.png", "real mask"),
+            _panel(source / "mask_target_fullres.png", "target mask"),
+            _panel(source / "api_input" / "defect.png", "sent: defect.png"),
+            _panel(raw[0] if raw else None, "answer (raw)"),
+            _panel(source / "generated" / "sample_00_fullres.png", "answer, crop size"),
+            _panel(source / "generated" / "sample_00_128.png", "answer, 128 px (fused)"),
+            _panel(zoom, "hybrid: zoom | outline"),
+            _panel(hybrid, "hybrid"),
+        ]
+        sheet = Image.new("RGB", (len(panels) * (PANEL + 6), PANEL + 22 + 24), "white")
+        for index, panel in enumerate(panels):
+            sheet.paste(panel, (index * (PANEL + 6), 0))
+        usage = (response or {}).get("usage") or {}
+        ImageDraw.Draw(sheet).text(
+            (4, PANEL + 28),
+            f"{entry['source']} variant {entry['variant_index']} | {entry['status']} | "
+            f"{request['parameters']['model']} {request['parameters']['size']} quality={request['parameters']['quality']}"
+            + (f" | {response.get('seconds')} s, tokens in/out {usage.get('input_tokens')}/{usage.get('output_tokens')}"
+               if response else ""), fill="black")
+        sheet.save(report / f"overview_{name}.png")
+        print(f"[openai-five] overview: {report / f'overview_{name}.png'}", flush=True)
+    (report / "calls.json").write_text(json.dumps(calls, indent=2, default=str) + "\n")
 
 
 def main(argv=None) -> None:
@@ -85,6 +188,7 @@ def main(argv=None) -> None:
         generator.plan_hybrid_samples()
         generator.materialize_hybrid_samples()
         config.save_config_file()
+        write_report(folder, generator, backend)
         (folder / "generator.json").write_text(json.dumps({
             "generator": "OpenAIImageGenerator", "call_api": args.call_api,
             "parameters": backend.parameters, "cache_dir": str(cache_root / name),
