@@ -232,11 +232,18 @@ def main() -> None:
         help="Longer side of the upscaled chat images in px (0 keeps full resolution).",
     )
     args = parser.parse_args()
+    prepare(args.dataset, args.category, args.output, args.runs, args.variant_index, args.chat_size)
 
+
+def prepare(dataset: str, category: str, output: Path, runs: int, variant_index: int = 0,
+            chat_size: int = 512) -> list[Path]:
+    """Write ``runs`` run folders (see the module docstring) below ``output``; return them."""
+    args = argparse.Namespace(dataset=dataset, category=category, runs=runs,
+                              variant_index=variant_index, chat_size=chat_size)
     config, samples = load_category(args.dataset, args.category)
 
     chosen = choose(list(components(config, samples)), args.runs)
-    output = args.output.expanduser()
+    output = Path(output).expanduser()
     output.mkdir(parents=True, exist_ok=True)
     previews = []
     for run_number, item in enumerate(chosen, start=1):
@@ -314,6 +321,7 @@ def main() -> None:
     width = max(row.shape[1] for row in rows)
     rows = [np.pad(row, ((0, 8), (0, width - row.shape[1]), (0, 0)), constant_values=255) for row in rows]
     Image.fromarray(np.concatenate(rows, axis=0)).save(output / "overview.png")
+    return [output / f"run_{number:02d}" for number in range(1, len(chosen) + 1)]
 
 
 if __name__ == "__main__":
