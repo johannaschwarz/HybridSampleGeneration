@@ -1,0 +1,39 @@
+# Settings for scripts/generate_openai_defects.py (OpenAI image model instead of the cVAE).
+# Relative paths are resolved against this file's folder; "~" is expanded.
+
+[api]
+model = "gpt-image-2.6-sunburst"
+# The key is read from this JSON file at run time and never written anywhere.
+# If the file or field is missing, the OPENAI_API_KEY environment variable is used.
+api_key_file = "~/annosynth/.config"
+api_key_field = "OpenAIKey"
+quality = "high"              # low | medium | high | xhigh | max | auto
+n = 1                         # generated variants per run
+output_format = "png"
+# Square canvas the inputs are padded and scaled onto (multiple of 16, 816..3840).
+canvas_size = 1024
+# false: send defect, original mask and target mask as three input images (like the manual runs).
+# true:  additionally send the API's native edit mask; only the union of original and target mask
+#        on the first image (defect.png) may be repainted.
+use_edit_mask = false
+timeout_s = 600
+
+# Extra arguments passed unchanged to client.images.edit, e.g. complexity = "high".
+[api.extra]
+
+[prompt]
+# Python str.format template. Placeholders: {category} {dataset} {defect_type} {width} {height}
+template = "prompt_template.txt"
+
+[inputs]
+# Run folders written by scripts/prepare_llm_inputs.py. If the folder has no run_* folders yet,
+# they are prepared there first with the settings below.
+prepared_dir = "~/annosynth/LLM_input_hazelnut"
+dataset = "mvtec_ad"          # mvtec_ad | mvtec_ad2
+category = "hazelnut"
+runs = 3
+variant_index = 0
+
+[output]
+# One folder per run: the used crop, both masks, the sent prompt, the API inputs and the defects.
+dir = "~/annosynth/results/openai_defects/hazelnut"

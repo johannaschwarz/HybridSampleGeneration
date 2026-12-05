@@ -39,6 +39,10 @@ examples = [
   "nibabel>=5.2",
   "Pillow>=10",
 ]
+openai = [
+  "openai>=2",
+  "Pillow>=10",
+]
 
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }

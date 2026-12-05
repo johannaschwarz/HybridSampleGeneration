@@ -1,0 +1,21 @@
+You are given three images of an industrial part ({category}, {dataset}), all {width}x{height} px:
+
+1. defect.png: a crop of a real surface defect ({defect_type}). Only the defect itself
+   is kept; everything outside the defect is filled with a flat dark background.
+2. mask_original.png: the binary mask of that defect (white = defect, black = background).
+3. mask_target.png: a new binary mask with the same size. It is a slightly zoomed,
+   stretched and/or rotated version of the original mask.
+
+Task: create a subtle variation of the defect in defect.png so that the new defect exactly
+fills the white area of mask_target.png.
+
+Requirements:
+- Keep the same defect type, colour, texture, brightness and sharpness as the original.
+  It should look like the same kind of defect on the same part, not a new kind of defect.
+- Only a subtle variation: small natural changes in shape and texture details are fine,
+  no large changes in appearance.
+- The defect must cover the white area of mask_target.png and nothing outside it.
+- Keep everything outside the white area of mask_target.png exactly as the flat dark
+  background of defect.png.
+- Output a single image with exactly the same size ({width}x{height} px), no text, borders
+  or annotations.
