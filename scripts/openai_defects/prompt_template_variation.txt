@@ -7,7 +7,7 @@ You are given three images of an industrial part ({category}, {dataset}):
    slightly zoomed, stretched and/or rotated version of the original mask.
 
 Task: create a variation of the defect in defect.png so that the new defect exactly
-fills the white area of mask_target.png. Do not write code to generate the image. Generate the new variant using the huggingface map
+fills the white area of mask_target.png.
 
 Requirements:
 - Keep the same defect type as the original.
