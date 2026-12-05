@@ -89,7 +89,7 @@ def run_folders(config: dict) -> list[Path]:
     if not runs:
         print(f"No prepared runs in {prepared}; preparing {inputs['runs']} with prepare_llm_inputs.")
         runs = prepare(inputs["dataset"], inputs["category"], prepared, int(inputs["runs"]),
-                       int(inputs.get("variant_index", 0)))
+                       int(inputs.get("variant_index", 0)), samples=inputs.get("samples") or None)
     return runs
 
 

@@ -28,10 +28,13 @@ template = "prompt_template.txt"
 [inputs]
 # Run folders written by scripts/prepare_llm_inputs.py. If the folder has no run_* folders yet,
 # they are prepared there first with the settings below.
-prepared_dir = "~/annosynth/LLM_input_hazelnut"
+prepared_dir = "~/annosynth/LLM_input_hazelnut_set5"
 dataset = "mvtec_ad"          # mvtec_ad | mvtec_ad2
 category = "hazelnut"
-runs = 3
+# Defects shared by all compared models (largest component of each photo, in this order).
+# Empty: the `runs` largest defects instead.
+samples = ["crack/014", "crack/004", "crack/005", "hole/015", "print/011"]
+runs = 5
 variant_index = 0
 
 [output]

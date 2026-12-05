@@ -231,18 +231,47 @@ def main() -> None:
         "--chat-size", type=int, default=512,
         help="Longer side of the upscaled chat images in px (0 keeps full resolution).",
     )
+    parser.add_argument(
+        "--samples", nargs="*",
+        help="use these defects instead of the largest ones, e.g. crack/014 or test_crack_014.png",
+    )
     args = parser.parse_args()
-    prepare(args.dataset, args.category, args.output, args.runs, args.variant_index, args.chat_size)
+    prepare(args.dataset, args.category, args.output, args.runs, args.variant_index, args.chat_size,
+            args.samples)
+
+
+def sample_id(name: str) -> str:
+    """``crack/014`` -> ``test_crack_014.png`` (the runner's id); full ids pass unchanged."""
+    if "/" not in name:
+        return name
+    label, stem = name.split("/", 1)
+    return f"test_{label}_{Path(stem).stem}.png".lower()
+
+
+def choose_named(candidates, names):
+    """The largest kept component of each named photo, in the given order."""
+    chosen = []
+    for name in names:
+        matches = [c for c in candidates if c["sample_id"] == sample_id(name)]
+        if not matches:
+            raise ValueError(f"No kept defect component for {name!r} ({sample_id(name)}).")
+        chosen.append(max(matches, key=lambda item: item["area_px"]))
+    return chosen
 
 
 def prepare(dataset: str, category: str, output: Path, runs: int, variant_index: int = 0,
-            chat_size: int = 512) -> list[Path]:
-    """Write ``runs`` run folders (see the module docstring) below ``output``; return them."""
+            chat_size: int = 512, samples: list[str] | None = None) -> list[Path]:
+    """Write run folders (see the module docstring) below ``output``; return them.
+
+    With ``samples`` one run per named defect is written (``runs`` is ignored), otherwise the
+    ``runs`` largest defects are chosen.
+    """
     args = argparse.Namespace(dataset=dataset, category=category, runs=runs,
                               variant_index=variant_index, chat_size=chat_size)
-    config, samples = load_category(args.dataset, args.category)
+    config, all_samples = load_category(args.dataset, args.category)
 
-    chosen = choose(list(components(config, samples)), args.runs)
+    candidates = list(components(config, all_samples))
+    chosen = choose_named(candidates, samples) if samples else choose(candidates, args.runs)
     output = Path(output).expanduser()
     output.mkdir(parents=True, exist_ok=True)
     previews = []
