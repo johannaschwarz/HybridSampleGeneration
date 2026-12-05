@@ -25,6 +25,7 @@ timeout_s = 600
 # Python str.format template. Placeholders: {category} {dataset} {defect_type} {width} {height}
 #   prompt_template.txt            subtle variation (default, used for the first five runs)
 #   prompt_template_variation.txt  less subtle: changes in shape, colour and texture
+#   prompt_template_reference.txt  like _variation, defect.png only a reference (no copy/warp)
 template = "prompt_template.txt"
 
 [inputs]
