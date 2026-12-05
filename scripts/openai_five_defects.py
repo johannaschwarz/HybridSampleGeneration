@@ -17,6 +17,7 @@ go to ``<study_dir>_dryrun``. Answers are cached in ``[pipeline] cache_dir`` and
 
     PYTHONPATH=. .venv/bin/python scripts/openai_five_defects.py                  # dry run
     PYTHONPATH=. .venv/bin/python scripts/openai_five_defects.py --call-api crack_014
+    ... --prompt prompt_template_variation.txt --call-api crack_014   # -> five_defects_openai_variation
 """
 from __future__ import annotations
 
@@ -138,15 +139,24 @@ def main(argv=None) -> None:
     parser.add_argument("defects", nargs="*", help="only these, e.g. crack_014")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--call-api", action="store_true", help="send requests (default: dry run)")
+    parser.add_argument("--prompt", help="prompt template file (default: [prompt] template of the config); "
+                        "relative paths are resolved against the config folder")
     args = parser.parse_args(argv)
 
     config_path = args.config.expanduser().resolve()
     settings = tomllib.loads(config_path.read_text())
     pipeline = settings["pipeline"]
-    template_path = Path(settings["prompt"]["template"]).expanduser()
-    template = (template_path if template_path.is_absolute() else config_path.parent / template_path).read_text()
-    study_root = Path(pipeline["study_dir"]).expanduser()
-    cache_root = Path(pipeline["cache_dir"]).expanduser()
+    template_path = Path(args.prompt or settings["prompt"]["template"]).expanduser()
+    if not template_path.is_absolute():
+        template_path = config_path.parent / template_path
+    template = template_path.read_text()
+    # Each prompt template gets its own study and answer folders: prompt_template.txt keeps the
+    # plain names, prompt_template_<x>.txt (or any other file <name>.txt) appends _<x> (_<name>).
+    tag = template_path.stem.removeprefix("prompt_template")
+    tag = tag if not tag or tag.startswith("_") else f"_{tag}"
+    study_root = Path(pipeline["study_dir"] + tag).expanduser()
+    cache_root = Path(pipeline["cache_dir"] + tag).expanduser()
+    print(f"[openai-five] prompt {template_path} -> {study_root}", flush=True)
     if not args.call_api:
         study_root = study_root.with_name(study_root.name + "_dryrun")
         cache_root = cache_root.with_name(cache_root.name + "_dryrun")
@@ -192,7 +202,7 @@ def main(argv=None) -> None:
         (folder / "generator.json").write_text(json.dumps({
             "generator": "OpenAIImageGenerator", "call_api": args.call_api,
             "parameters": backend.parameters, "cache_dir": str(cache_root / name),
-            "config_file": str(config_path), "note": "configuration.json names the cVAE; it was not used.",
+            "config_file": str(config_path), "prompt_template": str(template_path), "note": "configuration.json names the cVAE; it was not used.",
         }, indent=2) + "\n")
         print(f"[openai-five] {name} done", flush=True)
 
