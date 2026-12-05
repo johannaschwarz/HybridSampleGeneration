@@ -1,0 +1,19 @@
+You are given three images of an industrial part ({category}, {dataset}):
+
+1. defect.png ({width}x{height} px): a crop of a real surface defect. Only the defect itself
+   is kept; everything outside the defect is filled with a flat dark background.
+2. mask_original.png: the binary mask of that defect (white = defect, black = background).
+3. mask_target.png: a new binary mask with the same size ({width}x{height} px). It is a
+   slightly zoomed, stretched and/or rotated version of the original mask.
+
+Task: create a variation of the defect in defect.png so that the new defect exactly
+fills the white area of mask_target.png. Do not write code to generate the image. Generate the new variant using the huggingface map
+
+Requirements:
+- Keep the same defect type as the original.
+- Add variations: natural changes in shape, color and texture details.
+- The defect must cover the white area of mask_target.png and nothing outside it.
+- Keep everything outside the white area of mask_target.png exactly as the flat dark
+  background of defect.png.
+- Output a single image with exactly the same size ({width}x{height} px), no text, borders
+  or annotations.
