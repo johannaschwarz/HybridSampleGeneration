@@ -47,7 +47,7 @@ dir = "~/annosynth/results/openai_defects/hazelnut"
 study_dir = "~/annosynth/results/mvtec_ad/hazelnut/five_defects_openai"
 # Requests and answers per defect and variant; kept across reruns so the API is called once.
 cache_dir = "~/annosynth/results/openai_defects/hazelnut_pipeline"
-variants_per_defect = 5
+variants_per_defect = 1
 # [defect type, test image, healthy train image] (the pairs of the VAE and TF-IDG runs)
 defects = [
   ["crack", "014", "166"],
