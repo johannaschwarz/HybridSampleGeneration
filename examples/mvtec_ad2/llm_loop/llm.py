@@ -1,0 +1,140 @@
+"""Image judge and config proposer: OpenAI (real run) or a deterministic fake (dry run)."""
+from __future__ import annotations
+
+import base64
+import json
+import os
+from pathlib import Path
+
+import numpy as np
+
+from examples.mvtec_ad2.llm_loop import prompts
+from examples.mvtec_ad2.llm_loop.panels import judge_images, png_bytes
+
+
+def read_api_key(settings) -> str:
+    """The key from the JSON key file, else OPENAI_API_KEY. Never logged or written."""
+    key_file = Path(settings.api_key_file).expanduser()
+    if key_file.is_file():
+        key = json.loads(key_file.read_text()).get(settings.api_key_field)
+        if key:
+            return key
+    if os.environ.get("OPENAI_API_KEY"):
+        return os.environ["OPENAI_API_KEY"]
+    raise RuntimeError(f"No OpenAI API key in {key_file} ({settings.api_key_field}) or OPENAI_API_KEY.")
+
+
+def _image_part(png: bytes) -> dict:
+    return {"type": "input_image", "image_url": "data:image/png;base64," + base64.b64encode(png).decode()}
+
+
+def parse_json(text: str) -> dict:
+    text = text.strip()
+    if text.startswith("```"):
+        text = text.strip("`")
+        text = text[text.find("{"):]
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end < start:
+        raise ValueError("no JSON object in the answer")
+    return json.loads(text[start:end + 1])
+
+
+class OpenAIModel:
+    """Responses API call with JSON output; the only place that talks to OpenAI."""
+
+    def __init__(self, settings):
+        from openai import OpenAI
+        self.settings = settings
+        self.client = OpenAI(api_key=read_api_key(settings), timeout=settings.request_timeout, max_retries=3)
+        self.usage = {"calls": 0, "input_tokens": 0, "output_tokens": 0}
+
+    def ask(self, instructions: str, text: str, images: list[bytes]) -> tuple[dict, str]:
+        content = [{"type": "input_text", "text": text}, *[_image_part(png) for png in images]]
+        last_error = None
+        for _ in range(2):
+            response = self.client.responses.create(
+                model=self.settings.model,
+                reasoning={"effort": self.settings.reasoning_effort},
+                instructions=instructions,
+                input=[{"role": "user", "content": content}],
+                text={"format": {"type": "json_object"}},
+            )
+            self.usage["calls"] += 1
+            if getattr(response, "usage", None) is not None:
+                self.usage["input_tokens"] += int(getattr(response.usage, "input_tokens", 0) or 0)
+                self.usage["output_tokens"] += int(getattr(response.usage, "output_tokens", 0) or 0)
+            raw = response.output_text or ""
+            try:
+                return parse_json(raw), raw
+            except (ValueError, json.JSONDecodeError) as error:
+                last_error = error
+                content = [*content, {"type": "input_text", "text": "Your last answer was not valid JSON. Answer with the JSON object only."}]
+        raise RuntimeError(f"LLM answered no valid JSON twice: {last_error}")
+
+
+def _clip_score(value) -> float | None:
+    try:
+        return float(np.clip(float(value), 0, 5))
+    except (TypeError, ValueError):
+        return None
+
+
+class Judge:
+    def __init__(self, model: OpenAIModel | None, category: str):
+        self.model, self.category = model, category
+
+    def score(self, item: dict) -> dict:
+        crop, mask = judge_images(item)
+        if self.model is None:
+            return {**fake_judge(item), "fake": True}
+        answer, raw = self.model.ask(prompts.judge_instructions(self.category), prompts.JUDGE_TEXT,
+                                     [png_bytes(crop), png_bytes(mask)])
+        return {"realism": _clip_score(answer.get("realism")), "mask_fit": _clip_score(answer.get("mask_fit")),
+                "critique": str(answer.get("critique", ""))[:400], "raw": raw}
+
+
+def fake_judge(item: dict) -> dict:
+    """Deterministic stand-in: visibility inside the mask vs. a ring around it, and border seams."""
+    from scipy import ndimage
+    gray = item["crop"].mean(-1)
+    mask = item["mask"]
+    if not mask.any():
+        return {"realism": 0.0, "mask_fit": 0.0, "critique": "[fake judge] empty mask"}
+    ring = ndimage.binary_dilation(mask, iterations=8) & ~mask
+    contrast = abs(gray[mask].mean() - gray[ring].mean()) if ring.any() else 0.0
+    edge = mask ^ ndimage.binary_erosion(mask, iterations=1)
+    seam = float(np.abs(ndimage.sobel(gray)).astype(float)[edge].mean()) if edge.any() else 0.0
+    mask_fit = float(np.clip(round(contrast / 6), 0, 5))
+    realism = float(np.clip(round(5 - seam / 60), 0, 5))
+    return {"realism": realism, "mask_fit": mask_fit,
+            "critique": f"[fake judge] contrast {contrast:.1f}, border gradient {seam:.1f}"}
+
+
+class Proposer:
+    def __init__(self, model: OpenAIModel | None):
+        self.model = model
+
+    def propose(self, iteration: int, text: str, images: list[bytes], current: dict) -> tuple[dict, str]:
+        if self.model is None:
+            answer = fake_proposal(iteration, current)
+            return answer, json.dumps(answer)
+        return self.model.ask(prompts.PROPOSER_INSTRUCTIONS, text, images)
+
+
+def fake_proposal(iteration: int, current: dict) -> dict:
+    """Scripted changes, one per round; round 1 also tries a locked field to exercise the rejection path."""
+    from examples.mvtec_ad2.llm_loop.search_space import get_path
+    vs = get_path(current, "generation.variation_strength") or 1.0
+    alpha = get_path(current, "fusion.parameters.max_alpha") or 1.0
+    script = {
+        1: ({"generation.variation_strength": round(vs * 0.8, 3), "extraction.anomaly_size": [1, 64, 64]},
+            "[fake] variations drift from the source texture; lower variation_strength (anomaly size change must be rejected)"),
+        2: ({"fusion.parameters.max_alpha": round(max(0.2, alpha - 0.1), 3), "fusion.parameters.steepness_factor": 8.0},
+            "[fake] hard seams at the border; softer, slightly transparent blending"),
+        3: ({"matching.gradient_weight": 1.0, "matching.intensity_weight": 2.0},
+            "[fake] placements land on mismatching brightness; weight intensity higher"),
+        4: ({"augmentation.mask_transforms.mask_transform_params.rotate.max_rotation": 10.0},
+            "[fake] variations too similar in shape; allow more rotation"),
+    }
+    changes, reason = script.get(iteration, ({"generation.variation_strength": round(vs * 1.1, 3)}, "[fake] default step"))
+    return {"changes": changes, "reason": reason}

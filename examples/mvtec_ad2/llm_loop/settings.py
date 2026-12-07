@@ -1,0 +1,54 @@
+"""Settings of one loop run (all overridable from the command line)."""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+from examples.mvtec_ad2.settings import OUTPUT_ROOT, study_folder
+
+
+@dataclass
+class LoopSettings:
+    category: str = "vial"
+    # Number of configurations tried; iteration 0 uses the HSG defaults of the category.
+    iterations: int = 5
+    # Synthetic anomalies per iteration (one variation per slot, see sources.py).
+    slots: int = 15
+    # Healthy train images the synthetic anomalies are placed into.
+    controls: int = 15
+    # Acquisition variant of the real defect photos used as sources ("regular" or "all").
+    source_variant: str = "regular"
+    # Defects with two slots: two variations of the largest piece ("same_piece")
+    # or one variation of each of the two largest pieces ("two_pieces").
+    double_slots: str = "same_piece"
+    # Folder of the study with the trained VAE (default: the category's study folder).
+    vae_study: str | None = None
+    # Output root of the run (default: <MVTECAD2_OUTPUT>/<category>/llm_loop/<run id>).
+    output: str | None = None
+    # Without --real, a deterministic fake LLM replaces every OpenAI call.
+    dry_run: bool = True
+    model: str = "luna"
+    reasoning_effort: str = "high"
+    api_key_file: str = "~/annosynth/.config"
+    api_key_field: str = "OpenAIKey"
+    request_timeout: float = 900.0
+    # Panels shown to the proposer: the worst N anomalies per score.
+    worst_per_metric: int = 3
+    # Anomalies shown in the final image strip.
+    strip_anomalies: int = 4
+    # Flag an iteration whose median synthetic/real mask area ratio moved more than
+    # this fraction away from iteration 0.
+    volume_tolerance: float = 0.25
+
+    def resolved_vae_study(self) -> Path:
+        return Path(self.vae_study).expanduser() if self.vae_study else Path(study_folder(self.category))
+
+    def manifest_path(self) -> Path:
+        # Same split file as examples/mvtec_ad2/run.py.
+        return Path(study_folder(self.category)) / "split_manifest.json"
+
+    def default_output(self, run_id: str) -> Path:
+        return Path(OUTPUT_ROOT) / self.category / "llm_loop" / run_id
+
+    def to_dict(self) -> dict:
+        return asdict(self)
