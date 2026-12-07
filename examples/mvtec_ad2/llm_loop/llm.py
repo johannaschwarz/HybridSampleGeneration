@@ -50,6 +50,9 @@ class OpenAIModel:
         self.usage = {"calls": 0, "input_tokens": 0, "output_tokens": 0}
 
     def ask(self, instructions: str, text: str, images: list[bytes], effort: str | None = None) -> tuple[dict, str]:
+        if "json" not in text.lower():
+            # The json_object answer format is refused unless the input itself mentions JSON.
+            raise ValueError("The input text must mention JSON for the json_object answer format.")
         content = [{"type": "input_text", "text": text},
                    *[_image_part(png, self.settings.image_detail) for png in images]]
         last_error = None

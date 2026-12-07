@@ -16,6 +16,7 @@ import json
 import os
 import sys
 import time
+import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -304,7 +305,13 @@ def main(argv=None):
     if missing:
         sys.exit(f"Set {' and '.join(missing)} first (dataset folder and results folder), e.g.\n"
                  "  export MVTECAD2_ROOT=$HOME/annosynth/data/mvtec_ad2 MVTECAD2_OUTPUT=$HOME/annosynth/results/mvtec_ad2")
-    root = Loop(settings).run()
+    loop = Loop(settings)
+    try:
+        root = loop.run()
+    except BaseException:
+        # Keep the error in loop.log too, not only in the terminal.
+        loop.log(traceback.format_exc())
+        raise
     print(root)
 
 

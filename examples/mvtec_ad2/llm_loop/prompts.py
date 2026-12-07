@@ -26,7 +26,8 @@ def judge_instructions(category: str) -> str:
     )
 
 
-JUDGE_TEXT = "Image 1: crop around the inserted defect. Image 2: target mask (white = defect)."
+JUDGE_TEXT = ("Image 1: crop around the inserted defect. Image 2: target mask (white = defect). "
+              "Answer with the JSON object described in the instructions.")
 
 PROPOSER_INSTRUCTIONS = (
     "You tune the configuration of a hybrid anomaly generator. Per real defect it generates synthetic "
@@ -76,4 +77,5 @@ def proposer_text(iteration: int, total: int, editable: list[dict], history: lis
         lines.append(f"- {parameter['path']} = {json.dumps(parameter['value'])}; allowed {parameter['allowed']}; {parameter['meaning']}")
     if rejected_feedback:
         lines += ["", "## Your previous answer was not usable", rejected_feedback]
+    lines += ["", "Answer with the JSON object described in the instructions."]
     return "\n".join(lines)
