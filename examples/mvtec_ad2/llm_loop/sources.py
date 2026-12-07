@@ -10,13 +10,16 @@ import numpy as np
 from examples.mvtec_ad2.data.splits import manifest_samples
 
 
-def source_photos(manifest, variant: str):
+# Acquisition variant of the real defect photos used as sources.
+SOURCE_VARIANT = "regular"
+
+
+def source_photos(manifest):
     """Defect photos of the training partition (validation defects are never used)."""
-    photos = [s for s in manifest_samples(manifest, "train") if s.label != "good"]
-    if variant != "all":
-        photos = [s for s in photos if Path(s.image_path).stem.endswith(f"_{variant}")]
+    photos = [s for s in manifest_samples(manifest, "train") if s.label != "good"
+              and Path(s.image_path).stem.endswith(f"_{SOURCE_VARIANT}")]
     if not photos:
-        raise ValueError(f"No training defect photos with variant {variant!r}.")
+        raise ValueError(f"No training defect photos with variant {SOURCE_VARIANT!r}.")
     return sorted(photos, key=lambda s: s.sample_id)
 
 
@@ -36,13 +39,12 @@ def _piece_area(repository, store, record) -> float:
     return area / max(scale, 1e-12)
 
 
-def plan_slots(repository, store, slots: int, double_slots: str) -> list[dict]:
+def plan_slots(repository, store, slots: int) -> list[dict]:
     """Spread `slots` variations over the extracted pieces of the source photos.
 
     Every defect photo gets slots // defects slots, the remainder goes to the
-    defects with the largest pieces. Within a defect, slots go to its largest piece
-    ("same_piece": several variations of that piece, which IC-LPIPS needs) or
-    round-robin over its pieces by size ("two_pieces").
+    defects with the largest pieces. Within a defect, all slots go to its largest
+    piece, so a defect with two slots gets two variations of it (IC-LPIPS needs that).
     """
     originals = {o.id: o for o in repository.list_original_samples(has_anomaly=True)}
     pieces = defaultdict(list)
@@ -60,12 +62,8 @@ def plan_slots(repository, store, slots: int, double_slots: str) -> list[dict]:
     plan = []
     for rank, (original, items) in enumerate(defects):
         count = base + (1 if rank < remainder else 0)
-        for k in range(count):
-            if double_slots == "two_pieces":
-                piece_index, variant_index = k % len(items), k // len(items)
-            else:
-                piece_index, variant_index = 0, k
-            area, record = items[piece_index]
+        area, record = items[0]
+        for variant_index in range(count):
             plan.append({
                 "defect": original.source_name,
                 "real_anomaly_id": record.id,
@@ -82,8 +80,7 @@ def plan_slots(repository, store, slots: int, double_slots: str) -> list[dict]:
 def save_sources(path: Path, plan: list[dict], sources, controls, settings) -> None:
     path.write_text(json.dumps({
         "category": settings.category,
-        "source_variant": settings.source_variant,
-        "double_slots": settings.double_slots,
+        "source_variant": SOURCE_VARIANT,
         "source_photos": [s.sample_id for s in sources],
         "controls": [s.sample_id for s in controls],
         "slots": plan,

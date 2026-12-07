@@ -89,31 +89,33 @@ class Judge:
         self.model, self.category = model, category
 
     def score(self, item: dict) -> dict:
-        crop, mask = judge_images(item)
+        crop, overview = judge_images(item)
         if self.model is None:
             return {**fake_judge(item), "fake": True}
         answer, raw = self.model.ask(prompts.judge_instructions(self.category), prompts.JUDGE_TEXT,
-                                     [png_bytes(crop), png_bytes(mask)],
+                                     [png_bytes(crop), png_bytes(overview)],
                                      effort=self.model.settings.judge_reasoning_effort)
-        return {"realism": _clip_score(answer.get("realism")), "mask_fit": _clip_score(answer.get("mask_fit")),
+        return {"realism": _clip_score(answer.get("realism")), "placement": _clip_score(answer.get("placement")),
                 "critique": str(answer.get("critique", ""))[:400], "raw": raw}
 
 
 def fake_judge(item: dict) -> dict:
-    """Deterministic stand-in: visibility inside the mask vs. a ring around it, and border seams."""
+    """Deterministic stand-in: realism from border seams, placement from the distance of the
+    defect to the image centre (the part sits roughly in the middle of the photo)."""
     from scipy import ndimage
     gray = item["crop"].mean(-1)
     mask = item["mask"]
-    if not mask.any():
-        return {"realism": 0.0, "mask_fit": 0.0, "critique": "[fake judge] empty mask"}
-    ring = ndimage.binary_dilation(mask, iterations=8) & ~mask
-    contrast = abs(gray[mask].mean() - gray[ring].mean()) if ring.any() else 0.0
+    if not mask.any() or item["box"] is None:
+        return {"realism": 0.0, "placement": 0.0, "critique": "[fake judge] empty mask"}
     edge = mask ^ ndimage.binary_erosion(mask, iterations=1)
     seam = float(np.abs(ndimage.sobel(gray)).astype(float)[edge].mean()) if edge.any() else 0.0
-    mask_fit = float(np.clip(round(contrast / 6), 0, 5))
     realism = float(np.clip(round(5 - seam / 60), 0, 5))
-    return {"realism": realism, "mask_fit": mask_fit,
-            "critique": f"[fake judge] contrast {contrast:.1f}, border gradient {seam:.1f}"}
+    height, width = item["full_image"].shape[:2]
+    x0, y0, x1, y1 = item["box"]
+    offset = np.hypot((x0 + x1) / 2 / width - 0.5, (y0 + y1) / 2 / height - 0.5) / np.hypot(0.5, 0.5)
+    placement = float(np.clip(round(5 * (1 - offset)), 0, 5))
+    return {"realism": realism, "placement": placement,
+            "critique": f"[fake judge] border gradient {seam:.1f}, offset from centre {offset:.2f}"}
 
 
 class Proposer:

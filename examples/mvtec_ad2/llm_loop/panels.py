@@ -44,6 +44,14 @@ def png_bytes(image: Image.Image) -> bytes:
     return buffer.getvalue()
 
 
+def defect_box(segmentation) -> tuple[int, int, int, int] | None:
+    """(x0, y0, x1, y1) of the defect in the full image; one defect per image, so all of its mask."""
+    ys, xs = np.nonzero(mask_2d(segmentation))
+    if not len(ys):
+        return None
+    return int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
+
+
 def placed_anomalies(repository, store) -> list[dict]:
     """First placement of every synthetic anomaly, with the arrays the judge and panels need."""
     seen, items = set(), []
@@ -63,15 +71,23 @@ def placed_anomalies(repository, store) -> list[dict]:
             "mask": mask_2d(store.load_array(placement.roi_segmentation_path)),
             "real_crop": to_uint8(store.load_array(entry.real_anomaly.roi_image_path)),
             "real_mask": mask_2d(store.load_array(entry.real_anomaly.roi_segmentation_path)),
+            "full_image": to_uint8(store.load_array(entry.hybrid.image_path)),
+            "box": defect_box(store.load_array(entry.hybrid.segmentation_path)),
         })
     return items
 
 
 def judge_images(item: dict, size: int = 384) -> tuple[Image.Image, Image.Image]:
-    """Crop around the inserted defect and its target mask (white = defect)."""
+    """Crop around the inserted defect, and the whole image (downscaled) with a red box around the defect."""
     crop = resize_long(Image.fromarray(item["crop"]), size)
-    mask = resize_long(Image.fromarray((item["mask"] * 255).astype(np.uint8)), size, Image.NEAREST)
-    return crop, mask
+    full = Image.fromarray(item["full_image"])
+    scale = size / max(full.size)
+    overview = resize_long(full, size)
+    if item["box"] is not None:
+        x0, y0, x1, y1 = (v * scale for v in item["box"])
+        pad = 6
+        ImageDraw.Draw(overview).rectangle((x0 - pad, y0 - pad, x1 + pad, y1 + pad), outline=(255, 0, 0), width=3)
+    return crop, overview
 
 
 def panel(item: dict, height: int = 256, caption: str | None = None) -> Image.Image:

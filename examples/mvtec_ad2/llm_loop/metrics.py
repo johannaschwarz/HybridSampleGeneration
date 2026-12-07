@@ -1,4 +1,4 @@
-"""Scores of one iteration: generator evaluation, outliers, IC-LPIPS and the size guard."""
+"""Scores of one iteration: generator evaluation, outlier rate and IC-LPIPS."""
 from __future__ import annotations
 
 import contextlib
@@ -13,7 +13,6 @@ import pandas as pd
 from hybrid_sample_generator.evaluation.service import evaluate_study
 
 ROI_METRICS = ("roi_Contrast", "roi_Homogeneity", "roi_Energy", "roi_Correlation")
-CUTOUT_METRICS = ("Contrast", "Homogeneity", "Energy", "Correlation")
 
 
 def iqr_limits(values) -> dict:
@@ -55,29 +54,6 @@ def outlier_summary(diffs: pd.DataFrame, limits: dict, metrics) -> dict:
     return {"pairs": len(pairs), "outlier_pairs": len(flagged),
             "outlier_rate": (len(flagged) / len(pairs)) if pairs else None,
             "outlier_pair_ids": sorted(flagged), "per_metric": per_metric}
-
-
-def pair_badness(diffs: pd.DataFrame, limits: dict, metrics) -> dict:
-    """Per pair: largest diff relative to its metric's upper limit (>1 means outlier)."""
-    part = diffs[diffs.metric.isin(metrics)]
-    score = defaultdict(float)
-    for row in part.itertuples():
-        high = limits.get(row.metric, {}).get("max")
-        if high:
-            score[row.synthetic_anomaly_id] = max(score[row.synthetic_anomaly_id], row.value / high)
-    return dict(score)
-
-
-def mask_area_ratios(repository, store) -> list[float]:
-    """Synthetic mask area / real mask area (cutout space) per synthetic anomaly."""
-    ratios = []
-    for synthetic in repository.list_synthetic_anomalies():
-        real = repository.get_real_anomaly(synthetic.real_anomaly_id)
-        real_area = np.count_nonzero(store.load_array(real.segmentation_path) > 0)
-        synthetic_area = np.count_nonzero(store.load_array(synthetic.segmentation_path) > 0)
-        if real_area:
-            ratios.append(synthetic_area / real_area)
-    return ratios
 
 
 class ICLPIPS:

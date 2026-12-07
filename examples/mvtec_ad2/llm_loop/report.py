@@ -16,8 +16,8 @@ SCORES = [
      "perceptual difference between variations\nof the same real defect\n(near 0 = copies of each other)"),
     ("judge_realism", "Judge realism (0-5)", "higher is better",
      "LLM judge: does the inserted defect look like\na real photographed defect (lighting, texture,\nsharpness, no seams or halos)"),
-    ("judge_mask_fit", "Judge mask fit (0-5)", "higher is better",
-     "LLM judge: is the visible defect inside\nits target mask and does it fill it"),
+    ("judge_placement", "Judge placement (0-5)", "higher is better",
+     "LLM judge: is this a plausible place and\norientation for this defect on this part\n(e.g. glass, cap or label, not background)"),
 ]
 
 

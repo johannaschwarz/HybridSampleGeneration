@@ -1,8 +1,8 @@
 """Train the VAE of an iteration, or reuse one trained with exactly the same settings.
 
-Training data and procedure are those of train_vae.py: every acquisition variant of
-the training-partition defects, an Optuna study with the configured number of trials,
-and the trial with the lowest validation loss is used. Trained studies are kept in one
+Training data: every acquisition variant of the training-partition defects. Procedure:
+an Optuna study with the configured number of trials, each a full training for a fixed
+number of epochs (no early stopping); the trial with the lowest validation loss is used. Trained studies are kept in one
 folder per training setup (a hash of everything the trained model depends on), so a
 setup that was trained before, in this run or an earlier one, is not trained again.
 """
@@ -89,7 +89,7 @@ def trained_vae(config_dict: dict, manifest, cache_root: Path, controls: int, lo
     (folder / "settings.json").write_text(json.dumps(settings, indent=2, default=str) + "\n")
     config = Configuration.from_dict(copy.deepcopy(config_dict))
     config.study.folder = str(folder)
-    log(f"VAE {key}: training {config.training.num_trials} trials x up to {config.training.epochs} epochs "
+    log(f"VAE {key}: training {config.training.num_trials} trials x {config.training.epochs} epochs "
         f"on {len(defects)} defect photos")
     generator = HybridDataGenerator(config)
     generator.ingest_dataset(MVTecAD2Dataloader([*defects, *goods]))
