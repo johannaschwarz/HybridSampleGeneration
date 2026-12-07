@@ -108,6 +108,7 @@ class Loop:
         config_dict["training"]["num_trials"] = s.train_trials
         config_dict["training"]["epochs"] = s.train_epochs
         changes, reason = {}, "default configuration of the category"
+        self.anomaly_size = copy.deepcopy(config_dict["extraction"]["anomaly_size"])
         for iteration in range(s.iterations):
             row = self.iteration(iteration, config_dict, changes, reason)
             self.rows.append(row)
@@ -123,6 +124,10 @@ class Loop:
         folder.mkdir()
         self.log("")
         self.log(f"===== iteration {i}/{s.iterations - 1}  changes: {json.dumps(changes) if changes else 'none (defaults)'}")
+        if config_dict["extraction"]["anomaly_size"] != self.anomaly_size:
+            # apply_changes never lets this through; stop rather than compare different anomaly sizes.
+            raise RuntimeError(f"Anomaly size changed to {config_dict['extraction']['anomaly_size']}, "
+                               f"locked at {self.anomaly_size}.")
         config = Configuration.from_dict(copy.deepcopy(config_dict))
         config.study.folder = str(folder / "study")
         if self.limits is not None:
