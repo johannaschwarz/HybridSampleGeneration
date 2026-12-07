@@ -10,10 +10,14 @@ import pandas as pd  # noqa: E402
 from PIL import Image  # noqa: E402
 
 SCORES = [
-    ("outlier_rate", "Outlier rate (ROI GLCM)", "lower is better"),
-    ("ic_lpips", "IC-LPIPS", "higher = more varied"),
-    ("judge_realism", "Judge realism (0-5)", "higher is better"),
-    ("judge_mask_fit", "Judge mask fit (0-5)", "higher is better"),
+    ("outlier_rate", "Outlier rate", "lower is better",
+     "share of placed defects whose texture statistics\n(GLCM around the defect) differ unusually much\nfrom their real source defect"),
+    ("ic_lpips", "IC-LPIPS", "higher = more varied",
+     "perceptual difference between variations\nof the same real defect\n(near 0 = copies of each other)"),
+    ("judge_realism", "Judge realism (0-5)", "higher is better",
+     "LLM judge: does the inserted defect look like\na real photographed defect (lighting, texture,\nsharpness, no seams or halos)"),
+    ("judge_mask_fit", "Judge mask fit (0-5)", "higher is better",
+     "LLM judge: is the visible defect inside\nits target mask and does it fill it"),
 ]
 
 
@@ -24,8 +28,8 @@ def write_summary(rows: list[dict], path: Path) -> pd.DataFrame:
 
 
 def plot_scores(frame: pd.DataFrame, path: Path) -> None:
-    figure, axes = plt.subplots(1, len(SCORES), figsize=(4 * len(SCORES), 3.4))
-    for axis, (column, title, hint) in zip(axes, SCORES):
+    figure, axes = plt.subplots(1, len(SCORES), figsize=(4.2 * len(SCORES), 4.4))
+    for axis, (column, title, hint, description) in zip(axes, SCORES):
         values = pd.to_numeric(frame.get(column), errors="coerce")
         axis.plot(frame["iteration"], values, marker="o")
         axis.set_title(f"{title}\n({hint})", fontsize=10)
@@ -34,6 +38,7 @@ def plot_scores(frame: pd.DataFrame, path: Path) -> None:
         axis.grid(alpha=0.3)
         if column.startswith("judge_"):
             axis.set_ylim(0, 5)
+        axis.text(0.5, -0.24, description, transform=axis.transAxes, ha="center", va="top", fontsize=8, color="0.3")
     figure.tight_layout()
     figure.savefig(path, dpi=150)
     plt.close(figure)
