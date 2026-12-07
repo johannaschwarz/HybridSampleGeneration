@@ -27,7 +27,7 @@ class LoopSettings:
     output: str | None = None
     # Without --real, a deterministic fake LLM replaces every OpenAI call.
     dry_run: bool = True
-    model: str = "luna"
+    model: str = "gpt-6-luna"
     # Reasoning effort of the proposer and of the image judge.
     reasoning_effort: str = "high"
     judge_reasoning_effort: str = "medium"

@@ -8,12 +8,14 @@ category's default configuration.
 
 ```bash
 pip install -e ".[examples]" lpips openai
+# Dataset folder and results folder (the trained generator is stored there too).
+export MVTECAD2_ROOT=/path/to/mvtec_ad2 MVTECAD2_OUTPUT=/path/to/results
 # Train the generator once; every iteration reuses it unchanged.
 python -m examples.mvtec_ad2.llm_loop.train_vae --category vial
 # Dry run: a deterministic stand-in replaces the LLM, no network access.
 python -m examples.mvtec_ad2.llm_loop.run --category vial
 # Real run with an OpenAI model.
-python -m examples.mvtec_ad2.llm_loop.run --category vial --real --model <name>
+python -m examples.mvtec_ad2.llm_loop.run --category vial --real  # model gpt-6-luna, change with --model
 ```
 
 The OpenAI key is read from `--api-key-file` (JSON field `OpenAIKey`) or

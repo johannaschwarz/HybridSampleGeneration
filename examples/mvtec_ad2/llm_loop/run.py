@@ -13,6 +13,7 @@ import argparse
 import copy
 import dataclasses
 import json
+import os
 import sys
 import time
 from datetime import datetime, timezone
@@ -299,6 +300,10 @@ def parse_arguments(argv=None) -> LoopSettings:
 
 def main(argv=None):
     settings = parse_arguments(argv)
+    missing = [name for name in ("MVTECAD2_ROOT", "MVTECAD2_OUTPUT") if not os.environ.get(name)]
+    if missing:
+        sys.exit(f"Set {' and '.join(missing)} first (dataset folder and results folder), e.g.\n"
+                 "  export MVTECAD2_ROOT=$HOME/annosynth/data/mvtec_ad2 MVTECAD2_OUTPUT=$HOME/annosynth/results/mvtec_ad2")
     root = Loop(settings).run()
     print(root)
 
