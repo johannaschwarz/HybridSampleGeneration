@@ -28,12 +28,16 @@ class LoopSettings:
     # Without --real, a deterministic fake LLM replaces every OpenAI call.
     dry_run: bool = True
     model: str = "luna"
+    # Reasoning effort of the proposer and of the image judge.
     reasoning_effort: str = "high"
+    judge_reasoning_effort: str = "medium"
+    # OpenAI image detail level ("high", "low" or "auto").
+    image_detail: str = "auto"
     api_key_file: str = "~/annosynth/.config"
     api_key_field: str = "OpenAIKey"
     request_timeout: float = 900.0
     # Panels shown to the proposer: the worst N anomalies per score.
-    worst_per_metric: int = 3
+    worst_per_metric: int = 1
     # Anomalies shown in the final image strip.
     strip_anomalies: int = 4
     # Flag an iteration whose median synthetic/real mask area ratio moved more than

@@ -24,8 +24,9 @@ def read_api_key(settings) -> str:
     raise RuntimeError(f"No OpenAI API key in {key_file} ({settings.api_key_field}) or OPENAI_API_KEY.")
 
 
-def _image_part(png: bytes) -> dict:
-    return {"type": "input_image", "image_url": "data:image/png;base64," + base64.b64encode(png).decode()}
+def _image_part(png: bytes, detail: str) -> dict:
+    return {"type": "input_image", "detail": detail,
+            "image_url": "data:image/png;base64," + base64.b64encode(png).decode()}
 
 
 def parse_json(text: str) -> dict:
@@ -48,13 +49,14 @@ class OpenAIModel:
         self.client = OpenAI(api_key=read_api_key(settings), timeout=settings.request_timeout, max_retries=3)
         self.usage = {"calls": 0, "input_tokens": 0, "output_tokens": 0}
 
-    def ask(self, instructions: str, text: str, images: list[bytes]) -> tuple[dict, str]:
-        content = [{"type": "input_text", "text": text}, *[_image_part(png) for png in images]]
+    def ask(self, instructions: str, text: str, images: list[bytes], effort: str | None = None) -> tuple[dict, str]:
+        content = [{"type": "input_text", "text": text},
+                   *[_image_part(png, self.settings.image_detail) for png in images]]
         last_error = None
         for _ in range(2):
             response = self.client.responses.create(
                 model=self.settings.model,
-                reasoning={"effort": self.settings.reasoning_effort},
+                reasoning={"effort": effort or self.settings.reasoning_effort},
                 instructions=instructions,
                 input=[{"role": "user", "content": content}],
                 text={"format": {"type": "json_object"}},
@@ -88,7 +90,8 @@ class Judge:
         if self.model is None:
             return {**fake_judge(item), "fake": True}
         answer, raw = self.model.ask(prompts.judge_instructions(self.category), prompts.JUDGE_TEXT,
-                                     [png_bytes(crop), png_bytes(mask)])
+                                     [png_bytes(crop), png_bytes(mask)],
+                                     effort=self.model.settings.judge_reasoning_effort)
         return {"realism": _clip_score(answer.get("realism")), "mask_fit": _clip_score(answer.get("mask_fit")),
                 "critique": str(answer.get("critique", ""))[:400], "raw": raw}
 

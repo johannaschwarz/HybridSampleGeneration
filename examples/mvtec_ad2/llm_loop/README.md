@@ -19,7 +19,7 @@ python -m examples.mvtec_ad2.llm_loop.run --category vial --real --model <name>
 The OpenAI key is read from `--api-key-file` (JSON field `OpenAIKey`) or
 `OPENAI_API_KEY`. Other settings: `--iterations`, `--slots` (variations per
 iteration), `--controls` (healthy images), `--source-variant`, `--vae-study`,
-`--output`; see `--help`.
+`--output`, `--reasoning-effort` (proposer), `--judge-reasoning-effort`, `--image-detail`; see `--help`.
 
 **Scores per iteration.** Outlier rate (ROI GLCM differences outside the
 limits of iteration 0), IC-LPIPS between variations of the same real anomaly,
