@@ -1,5 +1,9 @@
 """Parameters the LLM may change, their allowed ranges, and applying a proposed diff.
 
+The ranges below are search ranges for the loop. They are checked against the
+validity ranges and choices that HSG declares itself (configuration_schema());
+the HSG description of a parameter is shown to the LLM together with a loop note.
+
 Everything that is not listed here is locked. In particular the anomaly size
 (extraction.*), all size-changing mask transforms (zoom, stretch, local_dilate,
 local_stretch), training.* and model.* (the VAE is trained once and frozen),
@@ -9,10 +13,12 @@ fixes the number of variations).
 from __future__ import annotations
 
 import copy
+import dataclasses
 import math
 from dataclasses import dataclass
 
 from hybrid_sample_generator.configuration.root import Configuration
+from hybrid_sample_generator.configuration.schema import configuration_schema
 
 MASK = "augmentation.mask_transforms"
 FUSION = "fusion.parameters"
@@ -146,6 +152,58 @@ PARAMETERS = [
               "Relative threshold for detecting background pixels.", 0.0, 0.2, nullable=True),
     Parameter(f"{FUSION}.fusion_bg_exterior_only", "bool", "Treat only background connected to the image border as background."),
 ]
+
+# Loop-specific hints added to HSG's own parameter descriptions.
+LOOP_NOTES = {
+    "generation.sampling_mode": "'posterior' varies the encoded real anomaly; 'prior' samples a new latent (less faithful, more diverse).",
+    "generation.variation_strength": "0 reproduces the real anomaly; higher values vary its texture more.",
+    "generation.feedback.max_attempts": "Runtime grows with it.",
+    f"{FUSION}.steepness_factor": "Opacity reaches max_alpha at 1/steepness of the largest border distance; low values fade thin parts.",
+    f"{FUSION}.sq": "Higher values give a softer border.",
+}
+
+
+def schema_descriptor(schema: dict, path: str) -> dict | None:
+    """HSG's descriptor of a dotted parameter path (None for free-form maps such as mask transforms)."""
+    section, *rest = path.split(".")
+    node = schema["sections"].get(section)
+    if node is None:
+        return None
+    if node.get("type") == "variant":
+        if section != "fusion" or rest[:1] != ["parameters"]:
+            return None
+        node, rest = node["variants"]["classical"]["parameters"], rest[1:]
+    for key in rest:
+        if node.get("type") != "group" or key not in node.get("fields", {}):
+            return None
+        node = node["fields"][key]
+    return node
+
+
+def _check_against_schema(parameters, schema) -> list[Parameter]:
+    """Fail loudly if a loop range leaves the range HSG declares valid; attach HSG's doc."""
+    checked = []
+    for parameter in parameters:
+        descriptor = schema_descriptor(schema, parameter.path)
+        if descriptor is None:
+            checked.append(parameter)
+            continue
+        if parameter.kind in ("float", "int"):
+            low, high = descriptor.get("min"), descriptor.get("max")
+            if (low is not None and parameter.low < low) or (high is not None and parameter.high > high):
+                raise ValueError(f"Loop range of {parameter.path} [{parameter.low}, {parameter.high}] "
+                                 f"leaves the HSG range [{low}, {high}].")
+        if parameter.kind == "choice" and descriptor.get("choices") is not None:
+            if not set(parameter.choices) <= set(descriptor["choices"]):
+                raise ValueError(f"Loop choices of {parameter.path} are not HSG choices {descriptor['choices']}.")
+        meaning = descriptor.get("doc") or parameter.meaning
+        if parameter.path in LOOP_NOTES:
+            meaning = f"{meaning} {LOOP_NOTES[parameter.path]}"
+        checked.append(dataclasses.replace(parameter, meaning=meaning))
+    return checked
+
+
+PARAMETERS = _check_against_schema(PARAMETERS, configuration_schema())
 BY_PATH = {parameter.path: parameter for parameter in PARAMETERS}
 
 
