@@ -147,7 +147,7 @@ class Loop:
         _write_json(folder / "config.json", config_dict)
         _write_json(folder / "changes.json", {"changes": changes, "reason": reason})
 
-        vae = trained_vae(config_dict, self.manifest, self.vae_cache, s.train_controls, self.log)
+        vae = trained_vae(config_dict, self.manifest, self.vae_cache, self.log)
         _write_json(folder / "vae.json", vae)
         self.log(f"VAE {vae['key']}: val loss {_f(vae['val_loss'], 4)}, trial picks {json.dumps(vae['sampled'])}")
         generator = prepare_study(config, self.sources, self.controls, Path(vae["database"]))

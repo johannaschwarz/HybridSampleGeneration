@@ -59,7 +59,7 @@ def image_strip(strip_rows: list[list[tuple[Path, str]]], path: Path, tile_heigh
             axis.set_title(caption, fontsize=7)
         axes[r][0].text(-0.05, 0.5, f"iter {r}", transform=axes[r][0].transAxes, rotation=90,
                         va="center", ha="right", fontsize=9)
-    figure.suptitle("real source | synthetic | synthetic + target mask", fontsize=9)
+    figure.suptitle("real source | synthetic (crop) | whole image with box", fontsize=9)
     figure.tight_layout()
     figure.savefig(path, dpi=150)
     plt.close(figure)

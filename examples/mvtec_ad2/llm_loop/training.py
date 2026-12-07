@@ -24,13 +24,12 @@ from hybrid_sample_generator.configuration.root import Configuration
 from hybrid_sample_generator.generation.service import _select_trial
 
 
-def training_photos(manifest, controls: int):
-    defects = sorted((s for s in manifest_samples(manifest, "train") if s.label != "good"), key=lambda s: s.sample_id)
-    goods = sorted(manifest_samples(manifest, "train", healthy_only=True), key=lambda s: s.sample_id)[:controls]
-    return defects, goods
+def training_photos(manifest):
+    """Every acquisition variant of the training-partition defects (no healthy images)."""
+    return sorted((s for s in manifest_samples(manifest, "train") if s.label != "good"), key=lambda s: s.sample_id)
 
 
-def training_settings(config_dict: dict, defects, goods) -> dict:
+def training_settings(config_dict: dict, defects) -> dict:
     """Everything the trained model depends on."""
     offset = {k: v for k, v in config_dict["augmentation"].items() if k.startswith("random_offset")}
     return {
@@ -40,7 +39,7 @@ def training_settings(config_dict: dict, defects, goods) -> dict:
         "augmentation_random_offset": offset,
         "seed": config_dict["study"]["seed"],
         "study_name": config_dict["study"]["name"],
-        "photos": [s.sample_id for s in [*defects, *goods]],
+        "photos": [s.sample_id for s in defects],
     }
 
 
@@ -72,10 +71,10 @@ def summarize(database: Path, study_name: str, selection) -> dict:
     }
 
 
-def trained_vae(config_dict: dict, manifest, cache_root: Path, controls: int, log) -> dict:
+def trained_vae(config_dict: dict, manifest, cache_root: Path, log) -> dict:
     """Database and summary of the VAE for config_dict; trains it only if no cached setup matches."""
-    defects, goods = training_photos(manifest, controls)
-    settings = training_settings(config_dict, defects, goods)
+    defects = training_photos(manifest)
+    settings = training_settings(config_dict, defects)
     key = settings_key(settings)
     folder = cache_root / key
     summary_path = folder / "summary.json"
@@ -92,7 +91,7 @@ def trained_vae(config_dict: dict, manifest, cache_root: Path, controls: int, lo
     log(f"VAE {key}: training {config.training.num_trials} trials x {config.training.epochs} epochs "
         f"on {len(defects)} defect photos")
     generator = HybridDataGenerator(config)
-    generator.ingest_dataset(MVTecAD2Dataloader([*defects, *goods]))
+    generator.ingest_dataset(MVTecAD2Dataloader(defects))
     generator.extract_anomalies()
     generator.train_generator()
     database = folder / f"{config.study.name}.db"

@@ -91,11 +91,8 @@ def judge_images(item: dict, size: int = 384) -> tuple[Image.Image, Image.Image]
 
 
 def panel(item: dict, height: int = 256, caption: str | None = None) -> Image.Image:
-    """real source | synthetic in healthy image | synthetic with target-mask outline."""
-    tiles = [Image.fromarray(outline(item["real_crop"], item["real_mask"], (0, 200, 0))),
-             Image.fromarray(item["crop"]),
-             Image.fromarray(outline(item["crop"], item["mask"]))]
-    tiles = [resize_long(t, height) if t.height >= t.width else t.resize((round(t.width * height / t.height), height)) for t in tiles]
+    """real source (green outline) | the judge's two images: crop around the defect, whole image with a box."""
+    tiles = [Image.fromarray(outline(item["real_crop"], item["real_mask"], (0, 200, 0))), *judge_images(item)]
     tiles = [t.resize((round(t.width * height / t.height), height)) for t in tiles]
     bar = 22 if caption else 0
     canvas = Image.new("RGB", (sum(t.width for t in tiles) + 8 * (len(tiles) - 1), height + bar), "white")

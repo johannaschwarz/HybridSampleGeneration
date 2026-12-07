@@ -21,8 +21,6 @@ class LoopSettings:
     # Optuna trials per training and the epochs of each trial (no early stopping).
     train_trials: int = 5
     train_epochs: int = 400
-    # Healthy images ingested with the training defects (unused by the training itself).
-    train_controls: int = 5
     # Trained VAEs, one folder per training setup (default: <MVTECAD2_OUTPUT>/<category>/llm_loop_vae_cache).
     vae_cache: str | None = None
     # Output root of the run (default: <MVTECAD2_OUTPUT>/<category>/llm_loop/<run id>).
