@@ -32,7 +32,7 @@ class LoopSettings:
     reasoning_effort: str = "high"
     judge_reasoning_effort: str = "medium"
     # OpenAI image detail level ("high", "low" or "auto").
-    image_detail: str = "auto"
+    image_detail: str = "low"
     api_key_file: str = "~/annosynth/.config"
     api_key_field: str = "OpenAIKey"
     request_timeout: float = 900.0
