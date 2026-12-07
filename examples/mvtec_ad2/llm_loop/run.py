@@ -158,9 +158,7 @@ class Loop:
         with (folder / "judge.jsonl").open("w") as file:
             for sid, verdict in judged.items():
                 file.write(json.dumps({"synthetic_anomaly_id": sid, **verdict}) + "\n")
-        captions = {sid: f"R {v['realism']:.0f} / M {v['mask_fit']:.0f}" if v["realism"] is not None else "n/a"
-                    for sid, v in judged.items()}
-        self.panel_paths = save_panels(items, folder / "panels", captions)
+        self.panel_paths = save_panels(items, folder / "panels")
         if not self.strip_ids:
             self.strip_ids = self._strip_ids(items)
         self.items, self.judged = items, judged
