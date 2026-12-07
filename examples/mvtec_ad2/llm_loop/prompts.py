@@ -29,10 +29,10 @@ def judge_instructions(category: str) -> str:
 JUDGE_TEXT = "Image 1: crop around the inserted defect. Image 2: target mask (white = defect)."
 
 PROPOSER_INSTRUCTIONS = (
-    "You tune the configuration of a hybrid anomaly generator (HSG). Per real defect it generates synthetic "
+    "You tune the configuration of a hybrid anomaly generator. Per real defect it generates synthetic "
     "variations with a frozen conditional VAE and blends them into images of defect-free parts. Goal: variations "
     "that look like real defects of this part (realistic texture and blending, visible exactly inside their target "
-    "mask), stay close to the real defect statistics (few HSG outliers) and still differ from each other "
+    "mask), stay close to the real defect statistics (few metric outliers) and still differ from each other "
     "(IC-LPIPS not near 0).\n"
     "Each round you see the current editable parameters with their allowed values, the history of earlier rounds "
     "(changes and scores), the scores of the current round, judge critiques, and panels of the worst anomalies. "
@@ -53,13 +53,13 @@ def _fmt(value, digits=3):
 def proposer_text(iteration: int, total: int, editable: list[dict], history: list[dict], current: dict,
                   critiques: list[dict], worst: list[dict], rejected_feedback: str | None = None) -> str:
     lines = [f"Round {iteration} of {total - 1} finished; propose the configuration for round {iteration + 1}.", ""]
-    lines.append("## Scores per round (outlier rate and IC-LPIPS from HSG metrics; realism and mask_fit from the image judge, 0-5)")
+    lines.append("## Scores per round (outlier rate and IC-LPIPS from the evaluation metrics; realism and mask_fit from the image judge, 0-5)")
     lines.append("round | outlier_rate (lower better) | cutout_outlier_rate | ic_lpips (higher = more varied) | realism | mask_fit | size_flag | changes")
     for row in history:
         lines.append(" | ".join([str(row["iteration"]), _fmt(row.get("outlier_rate")), _fmt(row.get("cutout_outlier_rate")),
                                  _fmt(row.get("ic_lpips")), _fmt(row.get("judge_realism"), 2), _fmt(row.get("judge_mask_fit"), 2),
                                  "DRIFT" if row.get("size_drift") else "ok", json.dumps(row.get("changes") or {})]))
-    lines += ["", "## Median absolute real-vs-synthetic difference per HSG metric, current round (lower = closer to real)"]
+    lines += ["", "## Median absolute real-vs-synthetic difference per evaluation metric, current round (lower = closer to real)"]
     for metric, value in current["per_metric_median"].items():
         lines.append(f"- {metric}: {_fmt(value, 4)}")
     if current.get("size_drift"):

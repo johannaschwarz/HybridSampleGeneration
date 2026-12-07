@@ -1,4 +1,4 @@
-"""Train the category's VAE once, with the unchanged HSG category configuration.
+"""Train the category's VAE once, with the unchanged category configuration.
 
     python -m examples.mvtec_ad2.llm_loop.train_vae --category vial
 Smoke test (1 trial, 2 epochs, separate folder; only to check the loop wiring):

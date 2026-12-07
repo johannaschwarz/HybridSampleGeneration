@@ -1,8 +1,8 @@
 """Parameters the LLM may change, their allowed ranges, and applying a proposed diff.
 
 The ranges below are search ranges for the loop. They are checked against the
-validity ranges and choices that HSG declares itself (configuration_schema());
-the HSG description of a parameter is shown to the LLM together with a loop note.
+validity ranges and choices that the generator package declares itself (configuration_schema());
+the package description of a parameter is shown to the LLM together with a loop note.
 
 Everything that is not listed here is locked. In particular the anomaly size
 (extraction.*), all size-changing mask transforms (zoom, stretch, local_dilate,
@@ -153,7 +153,7 @@ PARAMETERS = [
     Parameter(f"{FUSION}.fusion_bg_exterior_only", "bool", "Treat only background connected to the image border as background."),
 ]
 
-# Loop-specific hints added to HSG's own parameter descriptions.
+# Loop-specific hints added to the package's own parameter descriptions.
 LOOP_NOTES = {
     "generation.sampling_mode": "'posterior' varies the encoded real anomaly; 'prior' samples a new latent (less faithful, more diverse).",
     "generation.variation_strength": "0 reproduces the real anomaly; higher values vary its texture more.",
@@ -164,7 +164,7 @@ LOOP_NOTES = {
 
 
 def schema_descriptor(schema: dict, path: str) -> dict | None:
-    """HSG's descriptor of a dotted parameter path (None for free-form maps such as mask transforms)."""
+    """The package's descriptor of a dotted parameter path (None for free-form maps such as mask transforms)."""
     section, *rest = path.split(".")
     node = schema["sections"].get(section)
     if node is None:
@@ -181,7 +181,7 @@ def schema_descriptor(schema: dict, path: str) -> dict | None:
 
 
 def _check_against_schema(parameters, schema) -> list[Parameter]:
-    """Fail loudly if a loop range leaves the range HSG declares valid; attach HSG's doc."""
+    """Fail loudly if a loop range leaves the range the package declares valid; attach its doc."""
     checked = []
     for parameter in parameters:
         descriptor = schema_descriptor(schema, parameter.path)
@@ -192,10 +192,10 @@ def _check_against_schema(parameters, schema) -> list[Parameter]:
             low, high = descriptor.get("min"), descriptor.get("max")
             if (low is not None and parameter.low < low) or (high is not None and parameter.high > high):
                 raise ValueError(f"Loop range of {parameter.path} [{parameter.low}, {parameter.high}] "
-                                 f"leaves the HSG range [{low}, {high}].")
+                                 f"leaves the package range [{low}, {high}].")
         if parameter.kind == "choice" and descriptor.get("choices") is not None:
             if not set(parameter.choices) <= set(descriptor["choices"]):
-                raise ValueError(f"Loop choices of {parameter.path} are not HSG choices {descriptor['choices']}.")
+                raise ValueError(f"Loop choices of {parameter.path} are not package choices {descriptor['choices']}.")
         meaning = descriptor.get("doc") or parameter.meaning
         if parameter.path in LOOP_NOTES:
             meaning = f"{meaning} {LOOP_NOTES[parameter.path]}"
@@ -236,7 +236,7 @@ def apply_changes(config_dict: dict, changes: dict) -> tuple[dict, dict, dict]:
     """Merge accepted changes into a copy of config_dict.
 
     Returns (new_config_dict, accepted, rejected) where rejected maps a path to the
-    reason. Each change is checked on its own and the result must pass the HSG
+    reason. Each change is checked on its own and the result must pass the package
     validation (Configuration.from_dict); a change that breaks it is rejected.
     """
     accepted, rejected = {}, {}
@@ -261,7 +261,7 @@ def apply_changes(config_dict: dict, changes: dict) -> tuple[dict, dict, dict]:
         try:
             Configuration.from_dict(copy.deepcopy(candidate))
         except (ValueError, TypeError) as error:
-            rejected[path] = f"HSG validation failed: {error}"
+            rejected[path] = f"configuration validation failed: {error}"
             continue
         current = candidate
         accepted[path] = value

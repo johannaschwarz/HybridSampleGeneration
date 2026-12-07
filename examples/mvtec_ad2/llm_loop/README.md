@@ -21,7 +21,7 @@ The OpenAI key is read from `--api-key-file` (JSON field `OpenAIKey`) or
 iteration), `--controls` (healthy images), `--source-variant`, `--vae-study`,
 `--output`; see `--help`.
 
-**Scores per iteration.** HSG outlier rate (ROI GLCM differences outside the
+**Scores per iteration.** Outlier rate (ROI GLCM differences outside the
 limits of iteration 0), IC-LPIPS between variations of the same real anomaly,
 and the LLM judge's realism and mask fit (0-5). A size guard flags iterations
 whose mask areas drift from iteration 0.
@@ -32,5 +32,5 @@ anomaly size, size-changing mask transforms, the trained model and the
 evaluation settings are locked. Every proposal is validated before it is used.
 
 **Output** (`<output>/<category>/llm_loop/<run id>/`): one folder per iteration
-(configuration, changes, scores, judge answers, prompt, panels, HSG study),
+(configuration, changes, scores, judge answers, prompt, panels, generator study),
 `summary.csv`, `scores_per_iteration.png` and `image_strip.png`.

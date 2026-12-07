@@ -1,4 +1,4 @@
-"""Run one iteration: a small HSG study with the frozen VAE and the fixed slots."""
+"""Run one iteration: a small generator study with the frozen VAE and the fixed slots."""
 from __future__ import annotations
 
 from pathlib import Path

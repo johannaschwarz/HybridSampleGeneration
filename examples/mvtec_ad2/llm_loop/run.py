@@ -25,7 +25,7 @@ from examples.mvtec_ad2.llm_loop import prompts, report
 from examples.mvtec_ad2.llm_loop.llm import Judge, OpenAIModel, Proposer
 from examples.mvtec_ad2.llm_loop.metrics import (
     CUTOUT_METRICS, ROI_METRICS, ICLPIPS, iqr_limits, mask_area_ratios, outlier_summary, pair_badness,
-    run_hsg_evaluation,
+    run_evaluation,
 )
 from examples.mvtec_ad2.llm_loop.panels import placed_anomalies, save_panels
 from examples.mvtec_ad2.llm_loop.search_space import apply_changes, editable_view
@@ -101,7 +101,7 @@ class Loop:
         self.log(f"output {self.root}")
         _write_json(self.root / "settings.json", s.to_dict())
         config_dict = category_configuration(s.category).to_dict()
-        changes, reason = {}, "HSG defaults of the category"
+        changes, reason = {}, "default configuration of the category"
         for iteration in range(s.iterations):
             row = self.iteration(iteration, config_dict, changes, reason)
             self.rows.append(row)
@@ -134,7 +134,7 @@ class Loop:
         place_and_fuse(generator)
         self.log(f"generated {len(self.slots)} variations, {len(generator.repository.list_placements())} placements")
 
-        results, diffs = run_hsg_evaluation(config)
+        results, diffs = run_evaluation(config)
         diffs.to_csv(folder / "metric_diffs.csv", index=False)
         if self.limits is None:
             self.limits = {m: iqr_limits(diffs[diffs.metric == m].value) for m in diffs.metric.unique()}
@@ -170,8 +170,8 @@ class Loop:
             "size_drift": bool(drift), "placed": len(items),
             "judge_realism": _mean(v["realism"] for v in judged.values()),
             "judge_mask_fit": _mean(v["mask_fit"] for v in judged.values()),
-            "hsg_mean_real": {k: r["mean_real"] for k, r in results.items()},
-            "hsg_mean_synth": {k: r["mean_synth"] for k, r in results.items()},
+            "eval_mean_real": {k: r["mean_real"] for k, r in results.items()},
+            "eval_mean_synth": {k: r["mean_synth"] for k, r in results.items()},
         }
         _write_json(folder / "metrics.json", metrics)
         row = {

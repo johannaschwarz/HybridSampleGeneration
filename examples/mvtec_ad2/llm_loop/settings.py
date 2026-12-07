@@ -10,7 +10,7 @@ from examples.mvtec_ad2.settings import OUTPUT_ROOT, study_folder
 @dataclass
 class LoopSettings:
     category: str = "vial"
-    # Number of configurations tried; iteration 0 uses the HSG defaults of the category.
+    # Number of configurations tried; iteration 0 uses the default configuration of the category.
     iterations: int = 5
     # Synthetic anomalies per iteration (one variation per slot, see sources.py).
     slots: int = 15

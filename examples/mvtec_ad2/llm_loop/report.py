@@ -29,7 +29,7 @@ def plot_scores(frame: pd.DataFrame, path: Path) -> None:
         values = pd.to_numeric(frame.get(column), errors="coerce")
         axis.plot(frame["iteration"], values, marker="o")
         axis.set_title(f"{title}\n({hint})", fontsize=10)
-        axis.set_xlabel("iteration (0 = HSG defaults)")
+        axis.set_xlabel("iteration (0 = defaults)")
         axis.set_xticks(frame["iteration"])
         axis.grid(alpha=0.3)
         if column.startswith("judge_"):

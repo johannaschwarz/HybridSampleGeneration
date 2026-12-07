@@ -1,4 +1,4 @@
-"""Scores of one iteration: HSG evaluation, outliers, IC-LPIPS and the size guard."""
+"""Scores of one iteration: generator evaluation, outliers, IC-LPIPS and the size guard."""
 from __future__ import annotations
 
 import contextlib
@@ -24,7 +24,7 @@ def iqr_limits(values) -> dict:
     return {"min": float(q1 - 1.5 * (q3 - q1)), "max": float(q3 + 1.5 * (q3 - q1))}
 
 
-def run_hsg_evaluation(config) -> tuple[dict, pd.DataFrame]:
+def run_evaluation(config) -> tuple[dict, pd.DataFrame]:
     """Run evaluate_study and return its results plus one row per pair and metric."""
     log = io.StringIO()
     with contextlib.redirect_stdout(log):
