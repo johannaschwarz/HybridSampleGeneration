@@ -31,7 +31,7 @@ JUDGE_TEXT = ("Image 1: crop around the inserted defect. Image 2: target mask (w
 
 PROPOSER_INSTRUCTIONS = (
     "You tune the configuration of a hybrid anomaly generator. Per real defect it generates synthetic "
-    "variations with a frozen conditional VAE and blends them into images of defect-free parts. Goal: variations "
+    "variations with a conditional VAE and blends them into images of defect-free parts. Goal: variations "
     "that look like real defects of this part (realistic texture and blending, visible exactly inside their target "
     "mask), stay close to the real defect statistics (few metric outliers) and still differ from each other "
     "(IC-LPIPS not near 0).\n"
@@ -39,6 +39,12 @@ PROPOSER_INSTRUCTIONS = (
     "(changes and scores), the scores of the current round, judge critiques, and panels of the worst anomalies. "
     "Each panel shows: real source defect (green outline) | synthetic defect in the defect-free image | the same "
     "with its target mask in red.\n"
+    "The VAE is trained by an Optuna search: a fixed number of trials, each a full training, and the trial with the "
+    "lowest validation loss is used. Parameters starting with \"vae.\" set up that search the way a person "
+    "configuring the training would: a fixed number, or where allowed a search range {\"low\": a, \"high\": b} "
+    "(optional \"log\": true) that Optuna samples from. Any vae.* change retrains the VAE, which takes much longer "
+    "than a round without training; a training setup used before is reused. The score table shows the training "
+    "result of each round and the values the used trial picked inside the ranges.\n"
     "Rules: change only listed parameters, stay inside their allowed values, never try to change the anomaly size "
     "(it is locked), change few parameters per round (1 to 4) so their effect stays attributable, and use the "
     "history: revert or reduce a change that made scores worse.\n"
@@ -52,14 +58,25 @@ def _fmt(value, digits=3):
 
 
 def proposer_text(iteration: int, total: int, editable: list[dict], history: list[dict], current: dict,
-                  critiques: list[dict], worst: list[dict], rejected_feedback: str | None = None) -> str:
+                  critiques: list[dict], worst: list[dict], rejected_feedback: str | None = None,
+                  training: tuple[int, int] | None = None) -> str:
     lines = [f"Round {iteration} of {total - 1} finished; propose the configuration for round {iteration + 1}.", ""]
-    lines.append("## Scores per round (outlier rate and IC-LPIPS from the evaluation metrics; realism and mask_fit from the image judge, 0-5)")
-    lines.append("round | outlier_rate (lower better) | cutout_outlier_rate | ic_lpips (higher = more varied) | realism | mask_fit | size_flag | changes")
+    if training:
+        lines += [f"VAE training per setup: {training[0]} Optuna trials, each up to {training[1]} epochs (fixed).", ""]
+    lines.append("## Scores per round (outlier rate and IC-LPIPS from the evaluation metrics; realism and mask_fit from "
+                 "the image judge, 0-5; vae_* from the VAE training: validation loss, reconstruction and KL loss of the "
+                 "used trial, epochs it ran, validation loss range over all trials, values the used trial picked)")
+    lines.append("round | outlier_rate (lower better) | cutout_outlier_rate | ic_lpips (higher = more varied) | realism | "
+                 "mask_fit | size_flag | vae_val_loss | vae_recon | vae_kl | vae_epochs | vae_val_loss_range | "
+                 "vae_trial_picks | changes")
     for row in history:
         lines.append(" | ".join([str(row["iteration"]), _fmt(row.get("outlier_rate")), _fmt(row.get("cutout_outlier_rate")),
                                  _fmt(row.get("ic_lpips")), _fmt(row.get("judge_realism"), 2), _fmt(row.get("judge_mask_fit"), 2),
-                                 "DRIFT" if row.get("size_drift") else "ok", json.dumps(row.get("changes") or {})]))
+                                 "DRIFT" if row.get("size_drift") else "ok",
+                                 _fmt(row.get("vae_val_loss"), 4), _fmt(row.get("vae_recon"), 4), _fmt(row.get("vae_kl"), 4),
+                                 _fmt(row.get("vae_epochs")),
+                                 f"{_fmt(row.get('vae_val_loss_min'), 4)}-{_fmt(row.get('vae_val_loss_max'), 4)}",
+                                 row.get("vae_sampled") or "{}", json.dumps(row.get("changes") or {})]))
     lines += ["", "## Median absolute real-vs-synthetic difference per evaluation metric, current round (lower = closer to real)"]
     for metric, value in current["per_metric_median"].items():
         lines.append(f"- {metric}: {_fmt(value, 4)}")

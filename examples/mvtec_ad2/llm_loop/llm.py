@@ -128,19 +128,23 @@ class Proposer:
 
 
 def fake_proposal(iteration: int, current: dict) -> dict:
-    """Scripted changes, one per round; round 1 also tries a locked field to exercise the rejection path."""
+    """Scripted changes per round. Round 1 also tries a locked field and round 4 a learning-rate range
+    (fixed values only) to exercise the rejection path; round 2 changes the VAE training, so rounds 0
+    and 2 train while rounds 1, 3 and 4 reuse a cached VAE."""
     from examples.mvtec_ad2.llm_loop.search_space import get_path
     vs = get_path(current, "generation.variation_strength") or 1.0
     alpha = get_path(current, "fusion.parameters.max_alpha") or 1.0
     script = {
         1: ({"generation.variation_strength": round(vs * 0.8, 3), "extraction.anomaly_size": [1, 64, 64]},
             "[fake] variations drift from the source texture; lower variation_strength (anomaly size change must be rejected)"),
-        2: ({"fusion.parameters.max_alpha": round(max(0.2, alpha - 0.1), 3), "fusion.parameters.steepness_factor": 8.0},
-            "[fake] hard seams at the border; softer, slightly transparent blending"),
+        2: ({"fusion.parameters.max_alpha": round(max(0.2, alpha - 0.1), 3), "fusion.parameters.steepness_factor": 8.0,
+             "vae.beta_kl_max": {"low": 0.02, "high": 0.2, "log": True}},
+            "[fake] hard seams at the border; softer, slightly transparent blending; search a wider KL weight"),
         3: ({"matching.gradient_weight": 1.0, "matching.intensity_weight": 2.0},
             "[fake] placements land on mismatching brightness; weight intensity higher"),
-        4: ({"augmentation.mask_transforms.mask_transform_params.rotate.max_rotation": 10.0},
-            "[fake] variations too similar in shape; allow more rotation"),
+        4: ({"augmentation.mask_transforms.mask_transform_params.rotate.max_rotation": 10.0,
+             "vae.learning_rate": {"low": 1e-5, "high": 1e-3}},
+            "[fake] variations too similar in shape; allow more rotation (learning-rate range must be rejected)"),
     }
     changes, reason = script.get(iteration, ({"generation.variation_strength": round(vs * 1.1, 3)}, "[fake] default step"))
     return {"changes": changes, "reason": reason}

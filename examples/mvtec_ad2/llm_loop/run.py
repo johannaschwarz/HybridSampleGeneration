@@ -5,7 +5,8 @@ Dry run (default, no network; a deterministic fake replaces judge and proposer):
 Real run (OpenAI; reads the key from ~/annosynth/.config, field OpenAIKey):
     python -m examples.mvtec_ad2.llm_loop.run --category vial --real
 
-Needs a trained VAE study: python -m examples.mvtec_ad2.llm_loop.train_vae --category vial
+Every iteration uses a VAE trained with its own training setup (see training.py);
+a setup trained before is reused from the VAE cache.
 """
 from __future__ import annotations
 
@@ -34,6 +35,7 @@ from examples.mvtec_ad2.llm_loop.search_space import apply_changes, editable_vie
 from examples.mvtec_ad2.llm_loop.settings import LoopSettings
 from examples.mvtec_ad2.llm_loop.sources import control_photos, plan_slots, save_sources, source_photos
 from examples.mvtec_ad2.llm_loop.study import generate_slots, place_and_fuse, prepare_study
+from examples.mvtec_ad2.llm_loop.training import trained_vae
 from examples.mvtec_ad2.settings import category_root
 from examples.mvtec_ad2.synthetic_data_generation.hybrid.pipeline import CATEGORIES, category_configuration
 from hybrid_sample_generator.configuration.root import Configuration
@@ -75,10 +77,7 @@ class Loop:
         self.root = Path(settings.output).expanduser() if settings.output else settings.default_output(run_id)
         self.root.mkdir(parents=True, exist_ok=False)
         self.log = Log(self.root / "loop.log")
-        vae_folder = settings.resolved_vae_study()
-        self.vae_database = vae_folder / f"mvtecad2_{settings.category}.db"
-        if not self.vae_database.is_file():
-            raise FileNotFoundError(f"No trained VAE study at {self.vae_database}; run llm_loop.train_vae first.")
+        self.vae_cache = settings.resolved_vae_cache()
         self.manifest = load_or_create_manifest(settings.manifest_path(), category_root(settings.category), SPLIT, grouped=True)
         self.sources = source_photos(self.manifest, settings.source_variant)
         self.controls = control_photos(self.manifest, settings.controls)
@@ -99,10 +98,15 @@ class Loop:
             f"REAL RUN: OpenAI model {s.model!r}, reasoning effort {s.reasoning_effort!r}"
         self.log(mode)
         self.log(f"category {s.category}, {s.iterations} iterations x {s.slots} anomalies, {len(self.sources)} source "
-                 f"photos ({s.source_variant}), {len(self.controls)} controls, VAE {self.vae_database}")
+                 f"photos ({s.source_variant}), {len(self.controls)} controls")
+        self.log(f"VAE training: {s.train_trials} Optuna trials x up to {s.train_epochs} epochs per training setup, "
+                 f"cache {self.vae_cache}")
         self.log(f"output {self.root}")
         _write_json(self.root / "settings.json", s.to_dict())
         config_dict = category_configuration(s.category).to_dict()
+        # Same training budget for every setup; not editable by the LLM.
+        config_dict["training"]["num_trials"] = s.train_trials
+        config_dict["training"]["epochs"] = s.train_epochs
         changes, reason = {}, "default configuration of the category"
         for iteration in range(s.iterations):
             row = self.iteration(iteration, config_dict, changes, reason)
@@ -127,7 +131,12 @@ class Loop:
         _write_json(folder / "config.json", config_dict)
         _write_json(folder / "changes.json", {"changes": changes, "reason": reason})
 
-        generator = prepare_study(config, self.sources, self.controls, self.vae_database)
+        vae = trained_vae(config_dict, self.manifest, self.vae_cache, s.train_controls, self.log)
+        _write_json(folder / "vae.json", vae)
+        self.log(f"VAE {vae['key']}: val loss {_f(vae['val_loss'], 4)} (trials {_f(vae['val_loss_min'], 4)}-"
+                 f"{_f(vae['val_loss_max'], 4)}), recon {_f(vae['recon'], 4)}, KL {_f(vae['kl'], 4)}, "
+                 f"{vae['epochs_run']} epochs, trial picks {json.dumps(vae['sampled'])}")
+        generator = prepare_study(config, self.sources, self.controls, Path(vae["database"]))
         if self.slots is None:
             self.slots = plan_slots(generator.repository, generator.artifact_store, s.slots, s.double_slots)
             save_sources(self.root / "sources.json", self.slots, self.sources, self.controls, s)
@@ -181,6 +190,10 @@ class Loop:
             "cutout_outlier_rate": cutout["outlier_rate"], "ic_lpips": ic["ic_lpips"], "ic_lpips_groups": ic["groups"],
             "judge_realism": metrics["judge_realism"], "judge_mask_fit": metrics["judge_mask_fit"], "judged": len(judged),
             "median_area_ratio": median_ratio, "size_drift": bool(drift),
+            "vae_key": vae["key"], "vae_trained": not vae["cached"], "vae_val_loss": vae["val_loss"],
+            "vae_val_loss_min": vae["val_loss_min"], "vae_val_loss_max": vae["val_loss_max"],
+            "vae_recon": vae["recon"], "vae_kl": vae["kl"], "vae_epochs": vae["epochs_run"],
+            "vae_sampled": json.dumps(vae["sampled"]),
             **{f"median_{m}": v["median_abs_diff"] for m, v in {**roi["per_metric"], **cutout["per_metric"]}.items()},
             "changes": json.dumps(changes), "reason": reason, "fake_llm": s.dry_run,
             "runtime_s": round(time.time() - started, 1),
@@ -234,7 +247,8 @@ class Loop:
         feedback, attempts = None, []
         for attempt in range(2):
             text = prompts.proposer_text(i, self.s.iterations, editable_view(config_dict), history, current,
-                                         critiques, worst, feedback)
+                                         critiques, worst, feedback,
+                                         training=(self.s.train_trials, self.s.train_epochs))
             (folder / f"proposer_prompt{'_retry' if attempt else ''}.md").write_text(
                 prompts.PROPOSER_INSTRUCTIONS + "\n\n---\n\n" + text + "\n\n---\nImages: " +
                 ", ".join(str(self.panel_paths[w["id"]].relative_to(self.root)) for w in worst) + "\n")
