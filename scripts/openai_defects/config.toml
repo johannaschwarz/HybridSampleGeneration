@@ -31,7 +31,7 @@ template = "prompt_template.txt"
 [inputs]
 # Run folders written by scripts/prepare_llm_inputs.py. If the folder has no run_* folders yet,
 # they are prepared there first with the settings below.
-prepared_dir = "~/annosynth/LLM_input_hazelnut_set5"
+prepared_dir = "~/annosynth/inputs/api-llm/LLM_input_hazelnut_set5"
 dataset = "mvtec_ad"          # mvtec_ad | mvtec_ad2
 category = "hazelnut"
 # Defects shared by all compared models (largest component of each photo, in this order).
@@ -45,7 +45,7 @@ variant_index = 0
 dir = "~/annosynth/results/openai_defects/hazelnut"
 
 # scripts/openai_five_defects.py: the OpenAI model inside the HSG pipeline (target masks,
-# matching, fusion), one small study per defect like the VAE run (~/annosynth/scripts/vae_five.py).
+# matching, fusion), one small study per defect like the VAE run (~/annosynth/agents-stuff/hazelnut-five-defects/vae_five.py).
 [pipeline]
 study_dir = "~/annosynth/results/mvtec_ad/hazelnut/five_defects_openai"
 # Requests and answers per defect and variant; kept across reruns so the API is called once.

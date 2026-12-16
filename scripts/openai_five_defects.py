@@ -1,6 +1,6 @@
 """One hybrid per presentation defect with the OpenAI image model instead of the cVAE.
 
-Mirrors ~/annosynth/scripts/vae_five.py: each defect gets its own small study with one healthy
+Mirrors ~/annosynth/agents-stuff/hazelnut-five-defects/vae_five.py: each defect gets its own small study with one healthy
 control and the one real anomaly, the pipeline's default hazelnut configuration (extraction,
 target masks, matching, classical fusion; harmonization and postprocessing off) and
 ``variants_per_defect`` variants. Only the generator differs: ``OpenAIImageGenerator``

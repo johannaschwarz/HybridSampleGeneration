@@ -33,9 +33,9 @@ to give the same deformation relative to the defect (a no-op when the crop was n
 
 Usage (from the repository root):
     MVTECAD2_ROOT=~/annosynth/data/mvtec_ad2 python scripts/prepare_llm_inputs.py \
-        --output ~/annosynth/LLM_input --category can --runs 5 --chat-size 512
+        --output ~/annosynth/inputs/api-llm/can --category can --runs 5 --chat-size 512
     MVTEC_AD_ROOT=~/annosynth/data/mvtec_ad python scripts/prepare_llm_inputs.py \
-        --dataset mvtec_ad --category hazelnut --output ~/annosynth/LLM_input_hazelnut --runs 3
+        --dataset mvtec_ad --category hazelnut --output ~/annosynth/inputs/api-llm/hazelnut --runs 3
 """
 
 from __future__ import annotations
