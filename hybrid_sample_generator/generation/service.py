@@ -13,6 +13,7 @@ from hybrid_sample_generator.configuration.root import Configuration
 from hybrid_sample_generator.configuration.training import TrialSelection
 from hybrid_sample_generator.datasets.study_datasets import StudyDatasets
 from hybrid_sample_generator.domain.records import SyntheticAnomaly
+from hybrid_sample_generator.generation.full_resolution import FullResolutionSource
 from hybrid_sample_generator.generation.interfaces import GenerativeBackend
 from hybrid_sample_generator.generation.registry import get_model_spec
 from hybrid_sample_generator.generation.training.optuna import optimize
@@ -54,6 +55,11 @@ class GenerationService:
 
     def train(self) -> None:
         """Optimize generator hyperparameters using persisted real anomalies."""
+        if not get_model_spec(self.config.model.name).trainable:
+            raise ValueError(
+                f"Model {self.config.model.name!r} needs no training; "
+                "call load_generator() instead."
+            )
         dataset, num_anomaly_classes = self._training_dataset()
         optimize(
             self.config.training.num_trials,
@@ -63,7 +69,15 @@ class GenerationService:
         )
 
     def load(self, path_to_db_file=None) -> GenerativeBackend:
-        """Build and load the generator referenced by an Optuna trial."""
+        """Build and load the generator referenced by an Optuna trial.
+
+        Models that need no training are built from the configured parameters.
+        """
+        spec = get_model_spec(self.config.model.name)
+        if not spec.trainable:
+            self._model = spec.build_training_free(self.config.model.parameters)
+            return self._model
+
         storage = (
             self.config.study.paths.optuna_storage_url
             if path_to_db_file is None
@@ -96,9 +110,18 @@ class GenerationService:
         """Generate and persist configured variants for every real anomaly."""
         if self._model is None:
             raise ValueError("No generator model loaded.")
+        try:
+            return self._generate_and_persist()
+        finally:
+            close = getattr(self._model, "close", None)
+            if callable(close):
+                close()
 
+    def _generate_and_persist(self) -> list[SyntheticAnomaly]:
+        full_resolution = get_model_spec(self.config.model.name).full_resolution
         source_dataset = self.datasets.real_anomalies(
-            return_artifacts=("img", "fname", "ori_mask", "real_anomaly_id"),
+            return_artifacts=("img", "fname", "ori_mask", "real_anomaly_id")
+            + (("record",) if full_resolution else ()),
             load_to_ram=False,
             numpy_mode=True,
         )
@@ -114,6 +137,19 @@ class GenerationService:
         for sample in tqdm(source_dataset):
             real_id = sample["real_anomaly_id"]
             real_image = sample["img"]
+            source = (
+                FullResolutionSource.load(
+                    sample["record"],
+                    real_image,
+                    sample["ori_mask"],
+                    self.repository,
+                    self.artifact_store,
+                    self.config.extraction,
+                    background=generation.background,
+                )
+                if full_resolution
+                else None
+            )
             for variant_index in range(int(generation.variants_per_real_anomaly)):
                 seed = stable_seed(self.config.study.seed, real_id, variant_index)
                 target_mask_generator = TransformGenerator.from_config(
@@ -127,6 +163,7 @@ class GenerationService:
                         sample,
                         real_image,
                         target_mask_generator,
+                        source,
                     )
 
                 image, mask = _validate_generated_variant(
@@ -190,6 +227,7 @@ class GenerationService:
         sample,
         real_image,
         target_mask_generator: TransformGenerator,
+        source: FullResolutionSource | None = None,
     ):
         generation = self.config.generation
         kwargs = {
@@ -206,7 +244,7 @@ class GenerationService:
             kwargs["posterior_skip_source"] = generation.posterior_skip_source
 
         if not generation.feedback.enabled:
-            image, mask = self._model.generate(sample, **kwargs)
+            image, mask = self._call_model(sample, kwargs, source)
             return _as_numpy(image), _as_numpy(mask)
 
         best_score = -np.inf
@@ -214,7 +252,7 @@ class GenerationService:
         threshold = float(generation.feedback.similarity_threshold)
 
         for attempt in range(int(generation.feedback.max_attempts)):
-            image, mask = self._model.generate(sample, **kwargs)
+            image, mask = self._call_model(sample, kwargs, source)
             image, mask = _as_numpy(image), _as_numpy(mask)
             if image.shape != real_image.shape:
                 raise ValueError(
@@ -235,6 +273,18 @@ class GenerationService:
         if best is None:
             raise RuntimeError("Generator produced no variant.")
         return best
+
+    def _call_model(self, sample, kwargs, source: FullResolutionSource | None):
+        if source is None:
+            return self._model.generate(sample, **kwargs)
+        kwargs = dict(kwargs)
+        target_mask = kwargs.pop("target_mask_generator").create_target_mask(
+            original_mask=sample["ori_mask"], conditional=True
+        )
+        image, mask = self._model.generate(
+            sample, full_resolution=source.inputs(target_mask), **kwargs
+        )
+        return source.to_cutout(_as_numpy(image), _as_numpy(mask))
 
 
 def _warn_about_oversized_masks(mask_growth: list[float], background_threshold) -> None:

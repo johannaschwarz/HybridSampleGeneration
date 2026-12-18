@@ -57,3 +57,21 @@ class GenerativeBackend(Protocol):
 
     def generate(self, sample, *, mode: str, **kwargs):
         ...
+
+
+@runtime_checkable
+class TrainingFreeBackend(Protocol):
+    """Capability interface of generators that need no training.
+
+    The generation service builds them from the configured model parameters.
+    Models registered with ``full_resolution=True`` receive
+    ``full_resolution=FullResolutionInputs`` and return an image and mask of the
+    original size. ``close()`` runs once generation has finished and releases
+    resources such as worker processes; the next ``generate`` call may reopen them.
+    """
+
+    def generate(self, sample, *, mode: str, **kwargs):
+        ...
+
+    def close(self) -> None:
+        ...

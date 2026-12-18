@@ -6,11 +6,11 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from torch import nn
-
 from hybrid_sample_generator.generation.model_settings import SearchSpace
 from hybrid_sample_generator.generation.vae.conditional_convnext.configuration import (
     Config as ConditionalConvNeXtConfig,
+)
+from hybrid_sample_generator.generation.vae.conditional_convnext.configuration import (
     get_convnext_cvae_configuration,
     get_convnext_cvae_search,
 )
@@ -19,12 +19,16 @@ from hybrid_sample_generator.generation.vae.conditional_convnext.model import (
 )
 from hybrid_sample_generator.generation.vae.convnext.configuration import (
     Config as ConvNeXtConfig,
+)
+from hybrid_sample_generator.generation.vae.convnext.configuration import (
     get_convnext_vae_configuration,
     get_convnext_vae_search,
 )
 from hybrid_sample_generator.generation.vae.convnext.model import ConvNeXtVAE
 from hybrid_sample_generator.generation.vae.paired_conditional_convnext.configuration import (
     Config as PairedConditionalConvNeXtConfig,
+)
+from hybrid_sample_generator.generation.vae.paired_conditional_convnext.configuration import (
     get_paired_convnext_cvae_configuration,
     get_paired_convnext_cvae_search,
 )
@@ -33,6 +37,8 @@ from hybrid_sample_generator.generation.vae.paired_conditional_convnext.model im
 )
 from hybrid_sample_generator.generation.vae.resnet.configuration import (
     Config as ResNetConfig,
+)
+from hybrid_sample_generator.generation.vae.resnet.configuration import (
     get_resnet_vae_configuration,
     get_resnet_vae_search,
 )
@@ -42,7 +48,7 @@ from hybrid_sample_generator.generation.vae.resnet.model import ResNetVAE
 @dataclass(frozen=True)
 class ModelSpec:
     name: str
-    model_cls: type[nn.Module]
+    model_cls: type
     config_cls: type
     config_factory: Callable[[int], object]
     search_factory: Callable[[object, int], SearchSpace]
@@ -51,6 +57,8 @@ class ModelSpec:
     uses_masks: bool = False
     supports_transformed_posterior_skips: bool = False
     training_target_mode: Literal["identity", "paired"] = "identity"
+    trainable: bool = True # False for models that work without training, such as pretrained diffusion models
+    full_resolution: bool = False # True for models that paint into an image of the original size
 
     def build(
         self,
@@ -59,11 +67,7 @@ class ModelSpec:
         in_channels: int,
         num_anomaly_classes: int | None = None,
     ):
-        config = (
-            self.config_cls(**parameters)
-            if isinstance(parameters, Mapping)
-            else replace(parameters)
-        )
+        config = _configuration(self.config_cls, parameters)
         kwargs = {
             "spatial_dims": self.spatial_dims,
             "in_channels": int(in_channels),
@@ -73,6 +77,14 @@ class ModelSpec:
                 raise ValueError("Conditional models require num_anomaly_classes > 0.")
             kwargs["num_anomaly_classes"] = int(num_anomaly_classes)
         return self.model_cls(config, **kwargs)
+
+    def build_training_free(self, parameters):
+        """Build a model that needs no training from its concrete parameters."""
+        if self.trainable:
+            raise ValueError(
+                f"Model {self.name!r} must be trained; load it from its Optuna trial."
+            )
+        return self.model_cls(_configuration(self.config_cls, parameters))
 
     def build_configuration(self):
         return self.config_factory(self.spatial_dims)
@@ -153,5 +165,16 @@ def get_model_spec(model_name: str) -> ModelSpec:
         ) from exc
 
 
-def registered_model_names() -> list[str]:
-    return list(MODEL_REGISTRY)
+def registered_model_names(*, trainable: bool | None = None) -> list[str]:
+    """Return registered model names, optionally only trainable or training-free ones."""
+    return [
+        name
+        for name, spec in MODEL_REGISTRY.items()
+        if trainable is None or spec.trainable == trainable
+    ]
+
+
+def _configuration(config_cls, parameters):
+    if isinstance(parameters, Mapping):
+        return config_cls(**parameters)
+    return replace(parameters)
