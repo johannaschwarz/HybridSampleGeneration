@@ -32,6 +32,26 @@ def normalize_anomaly(arr, normalization, eps):
     raise ValueError(f"Unknown normalization: {normalization!r}")
 
 
+def apply_normalization(arr, normalization_meta):
+    """Normalize an array with the parameters stored for another cutout.
+
+    Inverse of ``denormalize_anomaly``: a synthetic anomaly normalized with the
+    parameters of its real anomaly is restored to the real intensities by fusion.
+    """
+    norm_type = (normalization_meta or {}).get("norm_type")
+    if norm_type is None:
+        return arr
+    if norm_type == "zscore":
+        return (arr - float(normalization_meta["norm_mean"])) / float(
+            normalization_meta["norm_std"]
+        )
+    if norm_type == "zscore_median":
+        return (arr - float(normalization_meta["norm_median"])) / float(
+            normalization_meta["norm_mad"]
+        )
+    raise ValueError(f"Unknown normalization type: {norm_type!r}")
+
+
 def add_background_noise_floor(img, sigma_rel=0.003, eps=1e-8):
     """Add weak noise only to pixels equal to the image background value."""
     img = img.copy()
