@@ -129,7 +129,10 @@ class ExternalProcess:
                 process.wait()
         for stream in (process.stdin, process.stdout):
             if stream is not None:
-                stream.close()
+                try:
+                    stream.close()
+                except (BrokenPipeError, OSError):
+                    pass  # A worker that just died cannot take the buffered quit.
 
     def __enter__(self) -> "ExternalProcess":
         return self

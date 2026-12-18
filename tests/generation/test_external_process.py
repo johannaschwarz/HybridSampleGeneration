@@ -131,6 +131,17 @@ class ExternalProcessTests(unittest.TestCase):
         with self.assertRaisesRegex(ExternalProcessError, "before the request"):
             process.request({"command": "double", "value": 1})
 
+    def test_closing_a_worker_whose_pipe_broke_does_not_hide_the_error(self):
+        process = self._process()
+        process.start()
+        worker, stdin = process._process, process._process.stdin
+        self.addCleanup(stdin.close)
+        broken = Mock(side_effect=BrokenPipeError)
+        worker.stdin = Mock(write=Mock(), flush=broken, close=broken)
+        process.close(timeout=0.1)
+        self.assertFalse(process.running)
+        self.assertIsNotNone(worker.poll())
+
     def test_timeouts_stop_the_worker(self):
         process = self._process("silent", start_timeout=0.5)
         with self.assertRaisesRegex(ExternalProcessError, "did not start within"):
