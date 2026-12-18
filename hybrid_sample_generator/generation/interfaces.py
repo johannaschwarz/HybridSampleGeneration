@@ -57,3 +57,14 @@ class GenerativeBackend(Protocol):
 
     def generate(self, sample, *, mode: str, **kwargs):
         ...
+
+
+@runtime_checkable
+class TrainingFreeBackend(Protocol):
+    """Capability interface of generators that need no training."""
+
+    def generate(self, sample, *, mode: str, **kwargs):
+        ...
+
+    def close(self) -> None:
+        ...

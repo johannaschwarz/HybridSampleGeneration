@@ -52,6 +52,15 @@ class GenerationConfiguration:
     variants_per_real_anomaly: int = param(
         3, ge=1, doc="Number of synthetic variants per real anomaly.",
     )
+    background: str = param(
+        "mean_colour",
+        choices=("mean_colour",),
+        doc="Background that full-resolution models paint the new anomaly on: 'mean_colour' fills an image of the original size with the image's mean colour. Ignored by other models.",
+    )
+    external_models_dir: str = param(
+        "external_models",
+        doc="Folder in which models that run outside this package, such as TF-IDG, are installed, one subfolder per model. A relative path starts at the working directory. Ignored by other models.",
+    )
     feedback: FeedbackConfiguration = param(default_factory=FeedbackConfiguration)
 
     def validate(self) -> None:
