@@ -33,8 +33,9 @@ class StandInConfig:
 class StandInModel:
     """Copies the original pixels under the target mask onto the background."""
 
-    def __init__(self, config):
+    def __init__(self, config, *, external_models_dir):
         self.config = config
+        self.external_models_dir = external_models_dir
         self.seeds = []
         self.inputs = []
         self.closed = 0
@@ -105,12 +106,13 @@ class TrainingFreeRegistryTests(unittest.TestCase):
             self.assertNotIn(STAND_IN.name, registered_model_names(trainable=True))
 
     def test_training_free_models_are_built_from_parameters(self):
-        model = STAND_IN.build_training_free({"noise": 0.5})
+        model = STAND_IN.build_training_free({"noise": 0.5}, external_models_dir="models")
         self.assertIsInstance(model, TrainingFreeBackend)
         self.assertEqual(model.config.noise, 0.5)
-        self.assertEqual(STAND_IN.build_training_free(StandInConfig(0.2)).config.noise, 0.2)
+        self.assertEqual(model.external_models_dir, "models")
+        self.assertEqual(STAND_IN.build_training_free(StandInConfig(0.2), external_models_dir="models").config.noise, 0.2)
         with self.assertRaisesRegex(ValueError, "must be trained"):
-            get_model_spec("VAE_ResNet_2D").build_training_free({})
+            get_model_spec("VAE_ResNet_2D").build_training_free({}, external_models_dir="models")
 
 
 class TrainingFreeServiceTests(unittest.TestCase):
@@ -182,7 +184,7 @@ class TrainingFreeServiceTests(unittest.TestCase):
     def test_model_is_closed_when_generation_fails(self):
         with registered_stand_in(), tempfile.TemporaryDirectory() as root:
             config = _study(root, variants_per_real_anomaly=1)
-            model = StandInModel(StandInConfig())
+            model = StandInModel(StandInConfig(), external_models_dir="models")
             model.generate = Mock(side_effect=RuntimeError("worker crashed"))
             pipeline = HybridDataGenerator(config, generator_model=model)
             with self.assertRaisesRegex(RuntimeError, "worker crashed"):

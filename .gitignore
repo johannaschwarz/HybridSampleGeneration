@@ -34,3 +34,6 @@ dist/
 
 # Generated documentation site
 site/
+
+# Models that run outside this package (generation.external_models_dir)
+/external_models/

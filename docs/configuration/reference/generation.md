@@ -9,6 +9,7 @@
 | `config.generation.background_threshold` | `float` | `0.01` | `>= 0.0` | Relative threshold for deriving a mask from generated images. |
 | `config.generation.variants_per_real_anomaly` | `int` | `3` | `>= 1` | Number of synthetic variants per real anomaly. |
 | `config.generation.background` | `str` | `'mean_colour'` | `'mean_colour'` | Background that full-resolution models paint the new anomaly on: 'mean_colour' fills an image of the original size with the image's mean colour. Ignored by other models. |
+| `config.generation.external_models_dir` | `str` | `'external_models'` | — | Folder in which models that run outside this package, such as TF-IDG, are installed, one subfolder per model. A relative path starts at the working directory. Ignored by other models. |
 | `config.generation.feedback.enabled` | `bool` | `False` | — | Enable image similarity feedback and repeated generation attempts. |
 | `config.generation.feedback.similarity_threshold` | `float` | `0.8` | `[0.0, 1.0]` | Minimum similarity for accepting a variant. |
 | `config.generation.feedback.threshold_relaxation_factor` | `float` | `0.9` | `(0.0, 1.0]` | Factor for relaxing the threshold. |

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Literal
@@ -78,13 +79,20 @@ class ModelSpec:
             kwargs["num_anomaly_classes"] = int(num_anomaly_classes)
         return self.model_cls(config, **kwargs)
 
-    def build_training_free(self, parameters):
-        """Build a model that needs no training from its concrete parameters."""
+    def build_training_free(self, parameters, *, external_models_dir):
+        """Build a model that needs no training from its concrete parameters.
+
+        ``external_models_dir`` is the folder in which models that run outside
+        this package are installed (``generation.external_models_dir``).
+        """
         if self.trainable:
             raise ValueError(
                 f"Model {self.name!r} must be trained; load it from its Optuna trial."
             )
-        return self.model_cls(_configuration(self.config_cls, parameters))
+        return self.model_cls(
+            _configuration(self.config_cls, parameters),
+            external_models_dir=os.fspath(external_models_dir),
+        )
 
     def build_configuration(self):
         return self.config_factory(self.spatial_dims)

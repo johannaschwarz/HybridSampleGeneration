@@ -75,7 +75,10 @@ class GenerationService:
         """
         spec = get_model_spec(self.config.model.name)
         if not spec.trainable:
-            self._model = spec.build_training_free(self.config.model.parameters)
+            self._model = spec.build_training_free(
+                self.config.model.parameters,
+                external_models_dir=self.config.generation.external_models_dir,
+            )
             return self._model
 
         storage = (
