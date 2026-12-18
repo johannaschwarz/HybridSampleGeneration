@@ -194,14 +194,21 @@ def _render() -> dict[Path, str]:
     for name, variant in sorted(schema["model"]["variants"].items()):
         spec = MODEL_REGISTRY[name]
         rows = _rows(variant["parameters"], "model.parameters")
-        search = spec.build_search_space(spec.build_configuration())
-        pages[OUTPUT / f"model-{name}.md"] = (
-            f"# {name}\n\n"
+        intro = (
             f"Select with `config.model.set_model({name!r})`. The table shows the "
-            "actual defaults for this model variant. A dash in Default search means "
-            "the parameter stays fixed unless you assign a compatible distribution "
-            "through `config.model.search`.\n\n"
-            f"{_table(rows, search=search)}\n"
+            "actual defaults for this model variant."
+        )
+        if spec.trainable:
+            search = spec.build_search_space(spec.build_configuration())
+            intro += (
+                " A dash in Default search means the parameter stays fixed unless "
+                "you assign a compatible distribution through `config.model.search`."
+            )
+        else:
+            # Models that need no training are never searched.
+            search = None
+        pages[OUTPUT / f"model-{name}.md"] = (
+            f"# {name}\n\n{intro}\n\n{_table(rows, search=search)}\n"
         )
 
     for name, variant in sorted(schema["fusion"]["variants"].items()):
