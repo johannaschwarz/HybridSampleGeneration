@@ -113,6 +113,8 @@ class ConfigurationTests(unittest.TestCase):
 
         self.assertEqual(Configuration("trials").training.num_trials, 10)
         for name, spec in MODEL_REGISTRY.items():
+            if not spec.trainable:
+                continue
             with self.subTest(model=name):
                 parameters = spec.build_configuration()
                 search = spec.build_search_space(parameters)

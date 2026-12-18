@@ -32,7 +32,7 @@ def _generate(model, sample, mode, **kwargs):
 
 class GenerationModeTests(unittest.TestCase):
     def test_prior_sampling_returns_image_and_mask_for_every_model(self):
-        for name in sorted(registered_model_names()):
+        for name in sorted(registered_model_names(trainable=True)):
             with self.subTest(model=name):
                 spec, model, shape, sample = _build(name)
                 torch.manual_seed(0)
@@ -50,7 +50,7 @@ class GenerationModeTests(unittest.TestCase):
                     np.testing.assert_array_equal(mask, sample["ori_mask"])
 
     def test_prior_sampling_follows_the_random_state_and_strength(self):
-        for name in sorted(registered_model_names()):
+        for name in sorted(registered_model_names(trainable=True)):
             with self.subTest(model=name):
                 _, model, _, sample = _build(name)
                 torch.manual_seed(3)
@@ -69,7 +69,7 @@ class GenerationModeTests(unittest.TestCase):
                     _generate(model, sample, "prior", variation_strength=-1.0)
 
     def test_posterior_sampling_follows_the_random_state_and_strength(self):
-        for name in sorted(registered_model_names()):
+        for name in sorted(registered_model_names(trainable=True)):
             with self.subTest(model=name):
                 _, model, shape, sample = _build(name)
                 torch.manual_seed(5)
@@ -89,7 +89,7 @@ class GenerationModeTests(unittest.TestCase):
                     _generate(model, sample, "posterior", variation_strength=-1.0)
 
     def test_tensor_output_and_mode_aliases(self):
-        for name in sorted(registered_model_names()):
+        for name in sorted(registered_model_names(trainable=True)):
             with self.subTest(model=name):
                 _, model, shape, sample = _build(name)
                 for mode in ("prior", "prior_sampling", "posterior", "posterior_sampling", "img2img", "PRIOR"):
@@ -100,7 +100,7 @@ class GenerationModeTests(unittest.TestCase):
                     _generate(model, sample, "diffusion")
 
     def test_conditional_models_decode_the_requested_target_mask(self):
-        for name in sorted(registered_model_names()):
+        for name in sorted(registered_model_names(trainable=True)):
             spec, model, shape, sample = _build(name)
             if not spec.uses_masks:
                 continue
@@ -129,7 +129,7 @@ class GenerationModeTests(unittest.TestCase):
                 self.assertLess(int(np.count_nonzero(generated)), int(np.count_nonzero(sample["ori_mask"])))
 
     def test_conditional_models_require_a_dictionary_with_a_mask(self):
-        for name in sorted(registered_model_names()):
+        for name in sorted(registered_model_names(trainable=True)):
             spec, model, _, sample = _build(name)
             if not spec.uses_masks:
                 continue
@@ -142,7 +142,7 @@ class GenerationModeTests(unittest.TestCase):
                     _generate(model, {"img": sample["img"]}, "posterior")
 
     def test_unconditioned_models_accept_the_supported_input_forms(self):
-        for name in sorted(registered_model_names()):
+        for name in sorted(registered_model_names(trainable=True)):
             spec, model, shape, sample = _build(name)
             if spec.uses_masks:
                 continue
@@ -173,7 +173,7 @@ class GenerationModeTests(unittest.TestCase):
                     model.generate(None, mode="prior", output_shape=shape, device="cpu")
 
     def test_unconditioned_models_derive_the_mask_from_the_generated_image(self):
-        for name in sorted(registered_model_names()):
+        for name in sorted(registered_model_names(trainable=True)):
             spec, model, shape, sample = _build(name)
             if spec.uses_masks:
                 continue

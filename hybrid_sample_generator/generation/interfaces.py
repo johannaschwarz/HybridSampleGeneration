@@ -57,3 +57,22 @@ class GenerativeBackend(Protocol):
 
     def generate(self, sample, *, mode: str, **kwargs):
         ...
+
+
+@runtime_checkable
+class TrainingFreeBackend(Protocol):
+    """Capability interface of generators that need no training.
+
+    The generation service builds them from the configured model parameters and
+    calls ``generate(sample, inputs=TrainingFreeInputs, ...)``. ``inputs`` holds
+    the real anomaly's cutout, its mask, a background and the target mask, all of
+    the cutout's size and in real pixel values; the model returns an image and a
+    mask of that size, also in real pixel values. ``close()`` runs once
+    generation has finished and releases resources such as worker processes.
+    """
+
+    def generate(self, sample, *, mode: str, **kwargs):
+        ...
+
+    def close(self) -> None:
+        ...
