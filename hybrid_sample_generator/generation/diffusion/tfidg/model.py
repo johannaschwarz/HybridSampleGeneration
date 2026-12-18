@@ -19,12 +19,15 @@ that ``CUDA_VISIBLE_DEVICES`` allows for this process.
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import tempfile
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
+from scipy.ndimage import binary_erosion
 
 from hybrid_sample_generator.generation.diffusion.tfidg.configuration import Config
 from hybrid_sample_generator.generation.external_process import ExternalProcess
@@ -43,6 +46,7 @@ class TFIDGGenerator:
         self._process: ExternalProcess | None = None
         self._exchange: Path | None = None
         self._requests = 0
+        self._calls: dict[str, int] = {}
 
     def generate(self, sample, *, mode: str = "posterior", full_resolution, **_kwargs):
         """Return TF-IDG's image (C,H,W, original size) and the target mask."""
@@ -56,13 +60,13 @@ class TFIDGGenerator:
         self._requests += 1
         request_file = exchange / f"request_{self._requests}.npz"
         answer_file = exchange / f"answer_{self._requests}.npz"
-        np.savez(
-            request_file,
-            ref_image=_to_rgb_uint8(inputs.image, scale),
-            ref_mask=_plane(inputs.mask),
-            tar_image=_to_rgb_uint8(inputs.background, scale),
-            tar_mask=_plane(inputs.target_mask),
-        )
+        request = {
+            "ref_image": _to_rgb_uint8(inputs.image, scale),
+            "ref_mask": _plane(inputs.mask),
+            "tar_image": _to_rgb_uint8(inputs.background, scale),
+            "tar_mask": _plane(inputs.target_mask),
+        }
+        np.savez(request_file, **request)
         try:
             self._worker().request(
                 {
@@ -73,11 +77,45 @@ class TFIDGGenerator:
                 }
             )
             with np.load(answer_file) as answer:
-                image = _from_rgb(answer["image"], inputs.image, scale)
+                output = answer["image"]
+            image = _from_rgb(output, inputs.image, scale)
+            if self.config.output_dir is not None:
+                self._save(sample, request, output, seed)
         finally:
             request_file.unlink(missing_ok=True)
             answer_file.unlink(missing_ok=True)
         return image, inputs.target_mask
+
+    def _save(self, sample, request, output, seed: int) -> None:
+        """Write TF-IDG's inputs and full-size output for looking at."""
+        real_id = str(sample.get("real_anomaly_id", "variant"))
+        call = self._calls.get(real_id, 0)
+        self._calls[real_id] = call + 1
+        # Without feedback, the n-th call for a real anomaly is its variant n.
+        folder = Path(self.config.output_dir).expanduser() / f"{real_id}_{call:02d}"
+        folder.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(_outline(request["ref_image"], request["ref_mask"])).save(
+            folder / "reference.png"
+        )
+        Image.fromarray(request["tar_image"]).save(folder / "background.png")
+        Image.fromarray(request["tar_mask"] * 255).save(folder / "target_mask.png")
+        Image.fromarray(np.clip(np.rint(output), 0, 255).astype(np.uint8)).save(
+            folder / "tfidg_output.png"
+        )
+        (folder / "info.json").write_text(
+            json.dumps(
+                {
+                    "real_anomaly_id": real_id,
+                    "call": call,
+                    "seed": seed,
+                    "guidance_scale": self.config.guidance_scale,
+                    "guidance_eta": self.config.guidance_eta,
+                    "guidance_steps": self.config.guidance_steps,
+                },
+                indent=2,
+            )
+            + "\n"
+        )
 
     def close(self) -> None:
         """Stop the worker, free the GPU and remove the exchange folder."""
@@ -158,6 +196,15 @@ def _from_rgb(rgb, like, scale: float) -> np.ndarray:
     if np.asarray(like).shape[0] == 1:
         image = image.mean(axis=0, keepdims=True)
     return image.astype(np.asarray(like).dtype)
+
+
+def _outline(rgb, mask) -> np.ndarray:
+    """``rgb`` with the border of ``mask`` drawn in red."""
+    inside = mask > 0
+    border = inside & ~binary_erosion(inside, iterations=2)
+    marked = rgb.copy()
+    marked[border] = (255, 0, 0)
+    return marked
 
 
 def _plane(mask) -> np.ndarray:

@@ -58,6 +58,12 @@ uses the MVTec AD 2 defaults with 128-pixel RGB cutouts. Options:
   default `results/mvtec_ad/<category>/<model>_generation`) and `--controls N`
   (healthy train images that receive hybrids, default 1)
 
+TF-IDG's own inputs and full-size output are saved as PNG images in
+`<study folder>/tfidg_outputs/<real anomaly>_<n>/`: `reference.png` (original
+with the real anomaly outlined), `background.png`, `target_mask.png`,
+`tfidg_output.png` and `info.json` (seed and settings). Elsewhere, set
+`config.model.parameters.output_dir` for the same.
+
 TF-IDG runs on the GPU that `CUDA_VISIBLE_DEVICES` selects. It loads the full
 AnyDoor checkpoint onto the GPU, which does not fit a 12 GB card.
 

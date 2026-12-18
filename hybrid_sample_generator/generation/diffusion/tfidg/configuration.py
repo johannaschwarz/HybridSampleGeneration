@@ -23,6 +23,10 @@ class Config:
     guidance_steps: int = param(
         30, ge=0, le=50, doc="Number of the 50 sampling steps with energy guidance (Tn).",
     )
+    output_dir: str | None = param(
+        None,
+        doc="Folder for TF-IDG's own inputs and full-size output as PNG images, one subfolder per call; None saves nothing.",
+    )
 
 
 def get_tfidg_configuration(spatial_dims: int) -> Config:

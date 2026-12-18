@@ -133,6 +133,29 @@ class TFIDGGeneratorTests(unittest.TestCase):
             self.assertEqual(image.shape, inputs.image.shape)
             self.assertEqual((folder / "loads.txt").read_text(), "loaded\n")
 
+    def test_inputs_and_output_are_saved_when_asked(self):
+        with tempfile.TemporaryDirectory() as root:
+            _install(root)
+            output_dir = Path(root) / "outputs"
+            model = get_model_spec("TFIDG_2D").build_training_free(
+                {"output_dir": str(output_dir)}, external_models_dir=root
+            )
+            try:
+                for _ in range(2):
+                    model.generate({"real_anomaly_id": "real_1"}, full_resolution=_inputs())
+            finally:
+                model.close()
+            self.assertEqual(sorted(p.name for p in output_dir.iterdir()), ["real_1_00", "real_1_01"])
+            folder = output_dir / "real_1_00"
+            self.assertEqual(
+                sorted(p.name for p in folder.iterdir()),
+                ["background.png", "info.json", "reference.png", "target_mask.png", "tfidg_output.png"],
+            )
+            from PIL import Image
+
+            self.assertEqual(Image.open(folder / "tfidg_output.png").size, (32, 24))
+            self.assertIn('"guidance_eta": 0.02', (folder / "info.json").read_text())
+
     def test_grey_images_in_zero_to_one_keep_channels_and_range(self):
         with _generator() as (model, _folder):
             inputs = _inputs(channels=1, high=1.0)

@@ -24,6 +24,9 @@ import os
 import re
 from pathlib import Path
 
+from hybrid_sample_generator import HybridDataGenerator
+from hybrid_sample_generator.configuration.root import Configuration
+
 from examples.common.image_io import IMAGE_EXTENSIONS
 from examples.mvtec_ad2.data.dataset import MVTecAD2Dataloader, MVTecAD2Sample
 from examples.mvtec_ad2.data.splits import load_or_create_manifest, manifest_samples
@@ -35,8 +38,6 @@ from examples.mvtec_ad2.synthetic_data_generation.hybrid.configuration import (
 from examples.mvtec_ad2.synthetic_data_generation.hybrid.pipeline import (
     category_configuration,
 )
-from hybrid_sample_generator import HybridDataGenerator
-from hybrid_sample_generator.configuration.root import Configuration
 
 MVTEC_AD_ROOT = os.environ.get("MVTEC_AD_ROOT")
 MVTEC_AD_ANOMALY_SIZE = (3, 128, 128)
@@ -170,9 +171,12 @@ def main(argv=None):
     samples = first_defects(samples, args.defects)
     if args.model == TFIDG:
         use_tfidg(config, external_models_dir=args.external_models_dir)
+        # TF-IDG's full-size outputs, next to the study.
+        config.model.parameters.output_dir = str(Path(config.study.folder) / "tfidg_outputs")
     if args.variants is not None:
         config.generation.variants_per_real_anomaly = args.variants
     config.validate()
+    config.save_config_file()
 
     generator = HybridDataGenerator(config)
     generator.ingest_dataset(MVTecAD2Dataloader(samples))
@@ -185,7 +189,6 @@ def main(argv=None):
     generator.plan_hybrid_samples()
     generator.materialize_hybrid_samples()
     generator.postprocess_hybrid_samples()
-    config.save_config_file()
     return generator
 
 
