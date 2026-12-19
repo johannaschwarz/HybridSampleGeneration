@@ -8,6 +8,11 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from hybrid_sample_generator.generation.model_settings import SearchSpace
+from hybrid_sample_generator.generation.diffusion.tfidg.configuration import (
+    Config as TFIDGConfig,
+    get_tfidg_configuration,
+)
+from hybrid_sample_generator.generation.diffusion.tfidg.model import TFIDGGenerator
 from hybrid_sample_generator.generation.vae.conditional_convnext.configuration import (
     Config as ConditionalConvNeXtConfig,
     get_convnext_cvae_configuration,
@@ -151,6 +156,17 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
         CONDITIONAL_VAE_ARTEFACTS,
         uses_masks=True,
         training_target_mode="paired",
+    ),
+    "TFIDG_2D": ModelSpec(
+        name="TFIDG_2D",
+        model_cls=TFIDGGenerator,
+        config_cls=TFIDGConfig,
+        config_factory=get_tfidg_configuration,
+        search_factory=None,
+        spatial_dims=2,
+        input_artefacts=VAE_ARTEFACTS,
+        uses_masks=True,
+        trainable=False,
     ),
 }
 
