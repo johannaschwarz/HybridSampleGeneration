@@ -79,6 +79,10 @@ class TrainingFreeInputsTests(unittest.TestCase):
 
         self.assertEqual(background.shape, sample["img"].shape)
         np.testing.assert_allclose(background, expected, rtol=1e-5)
+        self.assertEqual(
+            TrainingFreeCutout(sample, config).inputs(sample["ori_mask"]).background_type,
+            "mean_colour",
+        )
         self.assertNotAlmostEqual(float(expected), float(roi.mean()), places=2)
 
     def test_inputs_are_copies(self):
@@ -110,6 +114,7 @@ class TrainingFreeInputsTests(unittest.TestCase):
                 sample["ori_mask"]
             )
         np.testing.assert_array_equal(inputs.background, 0)
+        self.assertEqual(inputs.background_type, "striped")
         self.assertEqual(calls, [((1, 16, 16), (1, 40, 40), (1, 40, 40))])
         self.assertIs(background_function("mean_colour"), mean_colour_background)
         with self.assertRaisesRegex(ValueError, "Unknown background 'striped'"):

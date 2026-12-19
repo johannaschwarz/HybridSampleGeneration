@@ -160,6 +160,7 @@ class TrainingFreeServiceTests(unittest.TestCase):
             self.assertEqual(inputs.image.shape, (1, 8, 8))
             self.assertEqual(inputs.background.shape, (1, 8, 8))
             self.assertEqual(inputs.target_mask.shape, (1, 8, 8))
+            self.assertEqual(inputs.background_type, config.generation.background)
             np.testing.assert_array_equal(inputs.mask, sample["ori_mask"])
             self.assertNotIn("target_mask_generator", kwargs)
             store = pipeline.artifact_store

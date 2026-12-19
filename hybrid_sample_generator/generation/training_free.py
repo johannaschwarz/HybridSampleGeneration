@@ -31,13 +31,16 @@ class TrainingFreeInputs:
     All arrays are channel-first, have the size of the real anomaly's cutout and
     hold real pixel values. ``image`` is the cutout of the real anomaly, ``mask``
     its mask, ``background`` the image to paint on and ``target_mask`` marks
-    where the new anomaly should appear.
+    where the new anomaly should appear. ``background_type`` names the entry of
+    ``BACKGROUNDS`` that made the background (``generation.background``), for
+    models that treat backgrounds differently, for example in a text prompt.
     """
 
     image: np.ndarray
     mask: np.ndarray
     background: np.ndarray
     target_mask: np.ndarray
+    background_type: str | None = None
 
 
 class TrainingFreeCutout:
@@ -58,6 +61,7 @@ class TrainingFreeCutout:
         # Outside the anomaly, extraction fills cutouts with the image minimum.
         self.fill = float(np.min(self.image))
         self.add_background_noise = extraction.add_background_noise
+        self.background_type = background
         self.background = background_function(background)(
             self.image,
             np.asarray(sample["anomaly_roi"]),
@@ -71,6 +75,7 @@ class TrainingFreeCutout:
             mask=self.mask.copy(),
             background=self.background.copy(),
             target_mask=_label_mask(target_mask),
+            background_type=self.background_type,
         )
 
     def to_stored_cutout(self, image, mask):
