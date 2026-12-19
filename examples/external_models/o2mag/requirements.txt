@@ -1,0 +1,22 @@
+# Direct dependencies of O2MAG (echrao/O2MAG ff4d678) for Python 3.10, with the
+# versions of its environment.yml. That file is a full conda export with many
+# unrelated packages, so only what the triag/ code imports is listed here.
+# requirements.lock pins the full working environment; setup.sh installs that.
+accelerate==0.30.1
+diffusers==0.29.2
+einops==0.8.0
+huggingface-hub==0.23.4
+# ptp_utils imports IPython.display.
+ipython==8.12.3
+matplotlib==3.7.5
+numpy==1.24.1
+opencv-python==4.9.0.80
+pillow==10.2.0
+# diffuser_utils imports seed_everything.
+pytorch-lightning==2.2.4
+safetensors==0.4.3
+# The PyPI wheels of torch 2.1.2 are built for CUDA 12.1 on Linux.
+torch==2.1.2
+torchvision==0.16.2
+tqdm==4.66.4
+transformers==4.26.1

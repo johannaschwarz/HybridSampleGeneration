@@ -8,6 +8,11 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from hybrid_sample_generator.generation.model_settings import SearchSpace
+from hybrid_sample_generator.generation.diffusion.o2mag.configuration import (
+    Config as O2MAGConfig,
+    get_o2mag_configuration,
+)
+from hybrid_sample_generator.generation.diffusion.o2mag.model import O2MAGGenerator
 from hybrid_sample_generator.generation.vae.conditional_convnext.configuration import (
     Config as ConditionalConvNeXtConfig,
     get_convnext_cvae_configuration,
@@ -151,6 +156,17 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
         CONDITIONAL_VAE_ARTEFACTS,
         uses_masks=True,
         training_target_mode="paired",
+    ),
+    "O2MAG_2D": ModelSpec(
+        name="O2MAG_2D",
+        model_cls=O2MAGGenerator,
+        config_cls=O2MAGConfig,
+        config_factory=get_o2mag_configuration,
+        search_factory=None,
+        spatial_dims=2,
+        input_artefacts=VAE_ARTEFACTS,
+        uses_masks=True,
+        trainable=False,
     ),
 }
 

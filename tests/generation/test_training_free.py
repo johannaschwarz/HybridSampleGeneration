@@ -98,11 +98,15 @@ def _study(root, **generation):
 
 
 class TrainingFreeRegistryTests(unittest.TestCase):
-    def test_existing_models_are_trainable(self):
-        self.assertEqual(registered_model_names(trainable=True), registered_model_names())
-        self.assertEqual(registered_model_names(trainable=False), [])
+    def test_models_are_listed_by_whether_they_need_training(self):
+        self.assertEqual(registered_model_names(trainable=False), ["O2MAG_2D"])
+        self.assertTrue(
+            all(get_model_spec(name).trainable for name in registered_model_names(trainable=True))
+        )
         with registered_stand_in():
-            self.assertEqual(registered_model_names(trainable=False), [STAND_IN.name])
+            self.assertEqual(
+                registered_model_names(trainable=False), ["O2MAG_2D", STAND_IN.name]
+            )
             self.assertNotIn(STAND_IN.name, registered_model_names(trainable=True))
 
     def test_training_free_models_are_built_from_parameters(self):
