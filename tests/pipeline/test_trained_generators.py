@@ -59,11 +59,11 @@ def _samples(spatial_dims=2):
 
 class TrainedGeneratorPipelineTests(unittest.TestCase):
     def test_every_registered_model_has_small_test_parameters(self):
-        architectures = {name.rsplit("_", 1)[0] for name in registered_model_names()}
+        architectures = {name.rsplit("_", 1)[0] for name in registered_model_names(trainable=True)}
         self.assertEqual(architectures, set(SMALL_PARAMETERS))
 
     def test_every_registered_model_trains_reloads_generates_and_fuses(self):
-        for model_name in sorted(registered_model_names()):
+        for model_name in sorted(registered_model_names(trainable=True)):
             spec = get_model_spec(model_name)
             spatial_dims = spec.spatial_dims
             cutout = (1, *((8 if spatial_dims == 2 else 4,) * spatial_dims))
