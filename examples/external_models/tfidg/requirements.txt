@@ -1,0 +1,27 @@
+# Direct dependencies of TF-IDG (579994c, fork commit afab219) for Python 3.8.
+# Its own requirements.txt does not install: share is not on PyPI (TF-IDG brings
+# its own module) and opencv-contrib-python 4.3 breaks cv2 next to opencv-python 4.7.
+# requirements.lock pins the full working environment; setup.sh installs that.
+albumentations==1.3.0
+einops==0.3.0
+fvcore==0.1.5.post20221221
+geomloss==0.3.1
+kornia==0.7.3
+numpy==1.23.1
+omegaconf==2.1.1
+open-clip-torch==2.17.1
+opencv-python==4.7.0.72
+opencv-python-headless==4.7.0.72
+pillow==9.4.0
+pyemd==1.0.0
+pytorch-lightning==1.5.0
+safetensors==0.2.7
+scipy==1.9.1
+submitit==1.5.1
+timm==0.6.12
+torch==2.0.0
+torchmetrics==0.6.0
+torchvision==0.15.1
+tqdm==4.65.0
+transformers==4.19.2
+xformers==0.0.18
